@@ -91,6 +91,134 @@
     --warning-foreground: oklch(1.000 0.000 89.9);
 }
 
+/* ---------------------------------------------------------------------------
+   Colour identity candidates. Pick one with ?theme=iris|plum|forest (remembered
+   in localStorage; ?theme=default clears it). Only colours change: layout,
+   radius and type stay the same. Body text and primary buttons aim for WCAG AA;
+   the warning badge (white on amber) is as weak as before. Once one is chosen it replaces the :root values above and
+   these blocks go away.
+   --------------------------------------------------------------------------- */
+
+/* Iris: a calm blue-violet on cool, slightly lilac greys. Reads "clinical but
+   not hospital"; violet is uncommon in health tools, so it is recognisably ours. */
+:root[data-theme="iris"] {
+    --background: oklch(0.985 0.004 285);
+    --foreground: oklch(0.255 0.035 285);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.255 0.035 285);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.255 0.035 285);
+    --primary: oklch(0.475 0.150 280);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.965 0.012 285);
+    --secondary-foreground: oklch(0.255 0.035 285);
+    --muted: oklch(0.965 0.012 285);
+    --muted-foreground: oklch(0.505 0.035 285);
+    --accent: oklch(0.948 0.025 283);
+    --accent-foreground: oklch(0.420 0.150 280);
+    --destructive: oklch(0.560 0.200 25);
+    --border: oklch(0.915 0.015 285);
+    --input: oklch(0.915 0.015 285);
+    --ring: oklch(0.640 0.130 280);
+    --chart-1: oklch(0.475 0.150 280);
+    --chart-2: oklch(0.640 0.110 195);
+    --chart-3: oklch(0.700 0.150 65);
+    --chart-4: oklch(0.600 0.170 340);
+    --chart-5: oklch(0.620 0.120 155);
+    --sidebar: oklch(0.970 0.010 285);
+    --sidebar-foreground: oklch(0.255 0.035 285);
+    --sidebar-primary: oklch(0.475 0.150 280);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.935 0.032 283);
+    --sidebar-accent-foreground: oklch(0.400 0.150 280);
+    --sidebar-border: oklch(0.915 0.015 285);
+    --sidebar-ring: oklch(0.640 0.130 280);
+    --success: oklch(0.560 0.120 155);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.640 0.150 60);
+    --warning-foreground: oklch(1 0 0);
+}
+
+/* Plum: a muted berry on warm sand neutrals. Softer and more human, closer to
+   a family-facing practice than a payer portal. */
+:root[data-theme="plum"] {
+    --background: oklch(0.984 0.006 75);
+    --foreground: oklch(0.265 0.030 345);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.265 0.030 345);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.265 0.030 345);
+    --primary: oklch(0.455 0.120 350);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.962 0.012 70);
+    --secondary-foreground: oklch(0.265 0.030 345);
+    --muted: oklch(0.962 0.012 70);
+    --muted-foreground: oklch(0.510 0.025 40);
+    --accent: oklch(0.950 0.022 350);
+    --accent-foreground: oklch(0.410 0.120 350);
+    --destructive: oklch(0.550 0.190 28);
+    --border: oklch(0.910 0.016 65);
+    --input: oklch(0.910 0.016 65);
+    --ring: oklch(0.640 0.100 350);
+    --chart-1: oklch(0.455 0.120 350);
+    --chart-2: oklch(0.600 0.070 230);
+    --chart-3: oklch(0.700 0.140 70);
+    --chart-4: oklch(0.560 0.110 300);
+    --chart-5: oklch(0.600 0.110 150);
+    --sidebar: oklch(0.968 0.012 70);
+    --sidebar-foreground: oklch(0.265 0.030 345);
+    --sidebar-primary: oklch(0.455 0.120 350);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.935 0.028 350);
+    --sidebar-accent-foreground: oklch(0.400 0.120 350);
+    --sidebar-border: oklch(0.910 0.016 65);
+    --sidebar-ring: oklch(0.640 0.100 350);
+    --success: oklch(0.550 0.110 150);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.640 0.145 58);
+    --warning-foreground: oklch(1 0 0);
+}
+
+/* Forest: a deep evergreen on warm stone greys, with clay for warnings. Grounded
+   and quiet; success moves to a brighter leaf green so it stays distinct. */
+:root[data-theme="forest"] {
+    --background: oklch(0.982 0.005 95);
+    --foreground: oklch(0.255 0.020 150);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.255 0.020 150);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.255 0.020 150);
+    --primary: oklch(0.450 0.080 160);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.960 0.010 110);
+    --secondary-foreground: oklch(0.255 0.020 150);
+    --muted: oklch(0.960 0.010 110);
+    --muted-foreground: oklch(0.500 0.020 140);
+    --accent: oklch(0.948 0.022 160);
+    --accent-foreground: oklch(0.400 0.080 160);
+    --destructive: oklch(0.550 0.190 28);
+    --border: oklch(0.910 0.012 110);
+    --input: oklch(0.910 0.012 110);
+    --ring: oklch(0.630 0.080 160);
+    --chart-1: oklch(0.450 0.080 160);
+    --chart-2: oklch(0.620 0.120 45);
+    --chart-3: oklch(0.720 0.130 85);
+    --chart-4: oklch(0.560 0.080 250);
+    --chart-5: oklch(0.600 0.140 135);
+    --sidebar: oklch(0.966 0.010 110);
+    --sidebar-foreground: oklch(0.255 0.020 150);
+    --sidebar-primary: oklch(0.450 0.080 160);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.932 0.028 160);
+    --sidebar-accent-foreground: oklch(0.380 0.080 160);
+    --sidebar-border: oklch(0.910 0.012 110);
+    --sidebar-ring: oklch(0.630 0.080 160);
+    --success: oklch(0.560 0.140 140);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.600 0.140 45);
+    --warning-foreground: oklch(1 0 0);
+}
+
 .dark {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
