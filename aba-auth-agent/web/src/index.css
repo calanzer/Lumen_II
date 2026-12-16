@@ -53,55 +53,6 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.283 0.039 249.3);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.283 0.039 249.3);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.283 0.039 249.3);
-    --primary: oklch(0.509 0.087 215.1);
-    --primary-foreground: oklch(1.000 0.000 89.9);
-    --secondary: oklch(0.971 0.008 216.6);
-    --secondary-foreground: oklch(0.283 0.039 249.3);
-    --muted: oklch(0.971 0.008 216.6);
-    --muted-foreground: oklch(0.520 0.032 248.4);
-    --accent: oklch(0.958 0.015 212.0);
-    --accent-foreground: oklch(0.419 0.071 217.0);
-    --destructive: oklch(0.577 0.215 27.3);
-    --border: oklch(0.917 0.012 231.7);
-    --input: oklch(0.917 0.012 231.7);
-    --ring: oklch(0.683 0.074 210.6);
-    --chart-1: oklch(0.509 0.087 215.1);
-    --chart-2: oklch(0.554 0.041 257.4);
-    --chart-3: oklch(0.666 0.157 58.3);
-    --chart-4: oklch(0.541 0.247 293.0);
-    --chart-5: oklch(0.596 0.127 163.2);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.983 0.003 219.5);
-    --sidebar-foreground: oklch(0.283 0.039 249.3);
-    --sidebar-primary: oklch(0.509 0.087 215.1);
-    --sidebar-primary-foreground: oklch(1.000 0.000 89.9);
-    --sidebar-accent: oklch(0.958 0.015 212.0);
-    --sidebar-accent-foreground: oklch(0.419 0.071 217.0);
-    --sidebar-border: oklch(0.917 0.012 231.7);
-    --sidebar-ring: oklch(0.683 0.074 210.6);
-    --success: oklch(0.596 0.127 163.2);
-    --success-foreground: oklch(1.000 0.000 89.9);
-    --warning: oklch(0.666 0.157 58.3);
-    --warning-foreground: oklch(1.000 0.000 89.9);
-}
-
-/* ---------------------------------------------------------------------------
-   Colour identity candidates. Pick one with ?theme=iris|plum|forest (remembered
-   in localStorage; ?theme=default clears it). Only colours change: layout,
-   radius and type stay the same. Body text and primary buttons aim for WCAG AA;
-   the warning badge (white on amber) is as weak as before. Once one is chosen it replaces the :root values above and
-   these blocks go away.
-   --------------------------------------------------------------------------- */
-
-/* Iris: a calm blue-violet on cool, slightly lilac greys. Reads "clinical but
-   not hospital"; violet is uncommon in health tools, so it is recognisably ours. */
-:root[data-theme="iris"] {
     --background: oklch(0.985 0.004 285);
     --foreground: oklch(0.255 0.035 285);
     --card: oklch(1 0 0);
@@ -137,87 +88,9 @@
     --success-foreground: oklch(1 0 0);
     --warning: oklch(0.640 0.150 60);
     --warning-foreground: oklch(1 0 0);
+    --radius: 0.625rem;
 }
 
-/* Plum: a muted berry on warm sand neutrals. Softer and more human, closer to
-   a family-facing practice than a payer portal. */
-:root[data-theme="plum"] {
-    --background: oklch(0.984 0.006 75);
-    --foreground: oklch(0.265 0.030 345);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.265 0.030 345);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.265 0.030 345);
-    --primary: oklch(0.455 0.120 350);
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.962 0.012 70);
-    --secondary-foreground: oklch(0.265 0.030 345);
-    --muted: oklch(0.962 0.012 70);
-    --muted-foreground: oklch(0.510 0.025 40);
-    --accent: oklch(0.950 0.022 350);
-    --accent-foreground: oklch(0.410 0.120 350);
-    --destructive: oklch(0.550 0.190 28);
-    --border: oklch(0.910 0.016 65);
-    --input: oklch(0.910 0.016 65);
-    --ring: oklch(0.640 0.100 350);
-    --chart-1: oklch(0.455 0.120 350);
-    --chart-2: oklch(0.600 0.070 230);
-    --chart-3: oklch(0.700 0.140 70);
-    --chart-4: oklch(0.560 0.110 300);
-    --chart-5: oklch(0.600 0.110 150);
-    --sidebar: oklch(0.968 0.012 70);
-    --sidebar-foreground: oklch(0.265 0.030 345);
-    --sidebar-primary: oklch(0.455 0.120 350);
-    --sidebar-primary-foreground: oklch(1 0 0);
-    --sidebar-accent: oklch(0.935 0.028 350);
-    --sidebar-accent-foreground: oklch(0.400 0.120 350);
-    --sidebar-border: oklch(0.910 0.016 65);
-    --sidebar-ring: oklch(0.640 0.100 350);
-    --success: oklch(0.550 0.110 150);
-    --success-foreground: oklch(1 0 0);
-    --warning: oklch(0.640 0.145 58);
-    --warning-foreground: oklch(1 0 0);
-}
-
-/* Forest: a deep evergreen on warm stone greys, with clay for warnings. Grounded
-   and quiet; success moves to a brighter leaf green so it stays distinct. */
-:root[data-theme="forest"] {
-    --background: oklch(0.982 0.005 95);
-    --foreground: oklch(0.255 0.020 150);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.255 0.020 150);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.255 0.020 150);
-    --primary: oklch(0.450 0.080 160);
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.960 0.010 110);
-    --secondary-foreground: oklch(0.255 0.020 150);
-    --muted: oklch(0.960 0.010 110);
-    --muted-foreground: oklch(0.500 0.020 140);
-    --accent: oklch(0.948 0.022 160);
-    --accent-foreground: oklch(0.400 0.080 160);
-    --destructive: oklch(0.550 0.190 28);
-    --border: oklch(0.910 0.012 110);
-    --input: oklch(0.910 0.012 110);
-    --ring: oklch(0.630 0.080 160);
-    --chart-1: oklch(0.450 0.080 160);
-    --chart-2: oklch(0.620 0.120 45);
-    --chart-3: oklch(0.720 0.130 85);
-    --chart-4: oklch(0.560 0.080 250);
-    --chart-5: oklch(0.600 0.140 135);
-    --sidebar: oklch(0.966 0.010 110);
-    --sidebar-foreground: oklch(0.255 0.020 150);
-    --sidebar-primary: oklch(0.450 0.080 160);
-    --sidebar-primary-foreground: oklch(1 0 0);
-    --sidebar-accent: oklch(0.932 0.028 160);
-    --sidebar-accent-foreground: oklch(0.380 0.080 160);
-    --sidebar-border: oklch(0.910 0.012 110);
-    --sidebar-ring: oklch(0.630 0.080 160);
-    --success: oklch(0.560 0.140 140);
-    --success-foreground: oklch(1 0 0);
-    --warning: oklch(0.600 0.140 45);
-    --warning-foreground: oklch(1 0 0);
-}
 
 .dark {
     --background: oklch(0.145 0 0);
@@ -226,31 +99,31 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.714 0.106 211.9);
-    --primary-foreground: oklch(0.238 0.036 216.8);
+    --primary: oklch(0.720 0.120 280);
+    --primary-foreground: oklch(0.240 0.060 280);
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
     --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.299 0.037 218.7);
-    --accent-foreground: oklch(0.907 0.045 210.5);
+    --accent: oklch(0.300 0.050 280);
+    --accent-foreground: oklch(0.910 0.040 280);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.582 0.078 212.6);
-    --chart-1: oklch(0.714 0.106 211.9);
+    --ring: oklch(0.580 0.110 280);
+    --chart-1: oklch(0.720 0.120 280);
     --chart-2: oklch(0.711 0.035 256.8);
     --chart-3: oklch(0.769 0.165 70.1);
     --chart-4: oklch(0.709 0.159 293.5);
     --chart-5: oklch(0.773 0.153 163.2);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.714 0.106 211.9);
-    --sidebar-primary-foreground: oklch(0.238 0.036 216.8);
-    --sidebar-accent: oklch(0.299 0.037 218.7);
-    --sidebar-accent-foreground: oklch(0.907 0.045 210.5);
+    --sidebar-primary: oklch(0.720 0.120 280);
+    --sidebar-primary-foreground: oklch(0.240 0.060 280);
+    --sidebar-accent: oklch(0.300 0.050 280);
+    --sidebar-accent-foreground: oklch(0.910 0.040 280);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.582 0.078 212.6);
+    --sidebar-ring: oklch(0.580 0.110 280);
     --success: oklch(0.773 0.153 163.2);
     --success-foreground: oklch(0.270 0.050 168.8);
     --warning: oklch(0.837 0.164 84.4);
