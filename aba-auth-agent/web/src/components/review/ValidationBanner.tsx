@@ -1,6 +1,8 @@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Progress } from '@/components/ui/progress'
+import { surface } from '@/lib/surface'
 import type { Validation } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 export function ValidationBanner({ validation }: { validation: Validation }) {
   const percent = Math.round(validation.score * 100)
@@ -26,7 +28,7 @@ export function ValidationBanner({ validation }: { validation: Validation }) {
         </ul>
       )}
       {validation.warnings.length > 0 && (
-        <details className="rounded-md border px-4 py-2 text-sm">
+        <details className={cn(surface, 'px-5 py-3 text-sm')}>
           <summary className="cursor-pointer font-medium">
             {validation.warnings.length} {validation.warnings.length === 1 ? 'warning' : 'warnings'}
           </summary>
