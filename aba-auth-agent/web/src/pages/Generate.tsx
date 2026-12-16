@@ -14,7 +14,9 @@ import { useAutosave } from '@/hooks/useAutosave'
 import { useGeneration } from '@/hooks/useGeneration'
 import { usePeriod } from '@/hooks/usePeriod'
 import { api } from '@/lib/api'
+import { surface } from '@/lib/surface'
 import type { Narrative, PeriodDetail } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 const textsOf = (narrative: Narrative): SectionText[] => narrative.sections.map((s) => ({ key: s.key, content: s.content }))
 
@@ -38,7 +40,7 @@ function Draft({
 
   return (
     <div className="grid gap-6">
-      <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-1 py-3 backdrop-blur">
+      <div className={cn(surface, 'sticky top-3 z-10 flex flex-wrap items-center justify-between gap-3 bg-card/95 px-4 py-2.5 backdrop-blur')}>
         <SaveStatus state={state} error={error} onRetry={() => void saveNow()} />
         <Button variant="outline" size="sm" onClick={() => void saveNow()} disabled={state === 'saved' || state === 'saving'}>
           Save all edits
@@ -74,8 +76,8 @@ function Draft({
       />
 
       {narrative.flags.length > 0 && (
-        <section aria-label="Items requiring BCBA attention" className="grid gap-2">
-          <h2 className="text-lg font-semibold">
+        <section aria-label="Items requiring BCBA attention" className={cn(surface, 'grid gap-3 p-6')}>
+          <h2 className="text-base font-medium">
             Items requiring BCBA attention <span className="text-sm font-normal text-muted-foreground">({narrative.flags.length})</span>
           </h2>
           <ul className="grid gap-2">
@@ -88,7 +90,7 @@ function Draft({
         </section>
       )}
 
-      <div className="flex justify-end border-t pt-4">
+      <div className="flex justify-end pt-2">
         <Button asChild>
           <Link to={`/periods/${periodId}/export`}>
             Continue to Export <ArrowRight />

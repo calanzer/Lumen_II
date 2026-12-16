@@ -24,7 +24,9 @@ import { Button } from '@/components/ui/button'
 import { useAutosave } from '@/hooks/useAutosave'
 import { usePeriod } from '@/hooks/usePeriod'
 import { api } from '@/lib/api'
+import { surface } from '@/lib/surface'
 import type { PeriodDetail } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 function ReviewForm({ period }: { period: PeriodDetail }) {
   const [validation, setValidation] = useState(period.validation)
@@ -47,7 +49,7 @@ function ReviewForm({ period }: { period: PeriodDetail }) {
 
   return (
     <div className="grid gap-6">
-      <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-1 py-3 backdrop-blur">
+      <div className={cn(surface, 'sticky top-3 z-10 flex flex-wrap items-center justify-between gap-3 bg-card/95 px-4 py-2.5 backdrop-blur')}>
         <SaveStatus state={state} error={error} onRetry={() => void saveNow()} />
         <Button variant="outline" size="sm" onClick={() => void saveNow()} disabled={state === 'saved' || state === 'saving'}>
           Save now
@@ -79,7 +81,7 @@ function ReviewForm({ period }: { period: PeriodDetail }) {
       <RequestedHours data={data} update={update} />
 
       {data.confidence_notes.length > 0 && (
-        <details className="rounded-md border px-4 py-3 text-sm">
+        <details className={cn(surface, 'px-5 py-4 text-sm')}>
           <summary className="cursor-pointer font-medium">Extraction confidence notes ({data.confidence_notes.length})</summary>
           <ul className="mt-2 list-disc pl-6">
             {data.confidence_notes.map((note) => (
@@ -89,7 +91,7 @@ function ReviewForm({ period }: { period: PeriodDetail }) {
         </details>
       )}
       {data.missing_fields.length > 0 && (
-        <details open className="rounded-md border px-4 py-3 text-sm">
+        <details open className={cn(surface, 'px-5 py-4 text-sm')}>
           <summary className="cursor-pointer font-medium">Missing fields ({data.missing_fields.length})</summary>
           <ul className="mt-2 list-disc pl-6">
             {data.missing_fields.map((field) => (
@@ -99,7 +101,7 @@ function ReviewForm({ period }: { period: PeriodDetail }) {
         </details>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <RawJsonDialog data={data} onApply={replace} />
         <Button asChild>
           <Link to={`/periods/${period.id}/generate`}>

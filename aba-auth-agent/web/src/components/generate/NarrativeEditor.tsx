@@ -3,7 +3,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Textarea } from '@/components/ui/textarea'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { TOO_BRIEF_WORDS, TOO_LONG_WORDS, wordCount } from '@/lib/review'
+import { surface } from '@/lib/surface'
 import type { NarrativeSection } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 export interface SectionText {
   key: string
@@ -33,7 +35,7 @@ export function NarrativeEditor({
   const initiallyOpen = sections.filter((s) => s.requires_review).map((s) => s.key)
 
   return (
-    <Accordion type="multiple" defaultValue={initiallyOpen} className="rounded-md border">
+    <Accordion type="multiple" defaultValue={initiallyOpen} className={cn(surface, 'overflow-hidden')}>
       {sections.map((section, index) => {
         const text = textFor(section.key)
         const fields = Object.keys(section.source)
@@ -64,7 +66,7 @@ export function NarrativeEditor({
                     <pre
                       tabIndex={0}
                       aria-label={`Source data for ${section.title}`}
-                      className="max-h-72 overflow-auto rounded-md bg-muted p-3 text-xs"
+                      className="max-h-72 overflow-auto rounded-lg bg-muted p-3 text-xs"
                     >
                       {JSON.stringify(section.source, null, 2)}
                     </pre>

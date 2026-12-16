@@ -20,7 +20,7 @@ import type { Payor, PeriodDetail } from '@/lib/types'
 function Metric({ label, value, tone }: { label: string; value: string; tone: 'good' | 'warn' }) {
   return (
     <Card className={tone === 'good' ? 'border-l-4 border-l-success' : 'border-l-4 border-l-warning'}>
-      <CardContent className="pt-6">
+      <CardContent>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
         <p className="text-3xl font-bold">{value}</p>
       </CardContent>
@@ -93,7 +93,7 @@ function ExportBody({ period, reload }: { period: PeriodDetail; reload: () => Pr
         <h2 className="text-lg font-semibold">Export summary</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <Card className={`border-l-4 ${confidence >= 80 ? 'border-l-success' : 'border-l-warning'}`}>
-            <CardContent className="grid gap-2 pt-6">
+            <CardContent className="grid gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Confidence</p>
               <p className="text-3xl font-bold">{confidence}%</p>
               <Progress value={confidence} aria-label="Confidence" />
@@ -140,7 +140,7 @@ function ExportBody({ period, reload }: { period: PeriodDetail; reload: () => Pr
       </Card>
 
       <Card>
-        <CardContent className="grid gap-4 pt-6">
+        <CardContent className="grid gap-4">
           <div className="flex items-start gap-3 rounded-md bg-accent p-4">
             <Checkbox id="confirm" checked={confirmed} onCheckedChange={(state) => setConfirmed(state === true)} className="mt-0.5" />
             <Label htmlFor="confirm" className="leading-snug">
