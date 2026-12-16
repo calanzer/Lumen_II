@@ -55,7 +55,7 @@ Defined once in `src/index.css`. Components use token classes (`bg-primary`, `te
 |---|---|---|
 | `primary` | `#4F4DAD` iris (blue-violet) | Main actions, links, focus accents, brand mark |
 | `foreground` | `#212033` ink | Body text and headings |
-| `background` | `#FAFAFD` | Page background, a faint cool grey |
+| `background` | `#F3F3FA` | Page background, a pale cool grey; cards and the sidebar stay white |
 | `secondary`, `muted` | `#F2F2FB` | Quiet backgrounds |
 | `accent` | `#EBECFF` | Hover and selected states |
 | `muted-foreground` | `#626278` | Secondary text |

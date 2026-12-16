@@ -53,7 +53,7 @@
 }
 
 :root {
-    --background: oklch(0.985 0.004 285);
+    --background: oklch(0.968 0.010 285);
     --foreground: oklch(0.255 0.035 285);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.255 0.035 285);
@@ -76,13 +76,13 @@
     --chart-3: oklch(0.700 0.150 65);
     --chart-4: oklch(0.600 0.170 340);
     --chart-5: oklch(0.620 0.120 155);
-    --sidebar: oklch(0.970 0.010 285);
+    --sidebar: oklch(1 0 0);
     --sidebar-foreground: oklch(0.255 0.035 285);
     --sidebar-primary: oklch(0.475 0.150 280);
     --sidebar-primary-foreground: oklch(1 0 0);
     --sidebar-accent: oklch(0.935 0.032 283);
     --sidebar-accent-foreground: oklch(0.400 0.150 280);
-    --sidebar-border: oklch(0.915 0.015 285);
+    --sidebar-border: oklch(0.930 0.012 285);
     --sidebar-ring: oklch(0.640 0.130 280);
     --success: oklch(0.560 0.120 155);
     --success-foreground: oklch(1 0 0);
