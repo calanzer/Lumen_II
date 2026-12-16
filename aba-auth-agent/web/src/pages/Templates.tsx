@@ -133,7 +133,7 @@ export function Templates() {
       <PageHeader title="Templates" description="Teach the app how each payor's reauthorization report should be laid out." />
 
       <div className="grid gap-6">
-        <Card size="sm">
+        <Card>
           <CardContent className="grid max-w-sm gap-2">
             <Label htmlFor="payor">Payor</Label>
             <Select value={payor ?? undefined} onValueChange={setPayor}>
@@ -164,7 +164,7 @@ export function Templates() {
 
         <Card aria-label="Current template">
           {!info ? (
-            <CardContent className="pt-6">
+            <CardContent>
               <Skeleton className="h-24 w-full" aria-label="Loading template" />
             </CardContent>
           ) : info.active ? (

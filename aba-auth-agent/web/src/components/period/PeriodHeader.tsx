@@ -29,7 +29,7 @@ export function PeriodHeader({ period, current }: { period: PeriodDetail; curren
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-3xl font-bold tracking-tight">{period.client.display_name}</h1>
-          <Badge variant="secondary">{STATUS_LABEL[period.status]}</Badge>
+          <Badge variant="outline" className="bg-card">{STATUS_LABEL[period.status]}</Badge>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           {period.client.client_identifier ?? 'No client ID'} · {period.client.payor_name} · {formatDate(period.period_start)} to{' '}
