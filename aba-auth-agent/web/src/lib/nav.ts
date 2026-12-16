@@ -18,5 +18,5 @@ export function isNavActive(to: string, pathname: string): boolean {
   return PERIOD_STEPS.includes(to) && /^\/periods\/[^/]+\//.test(pathname) && pathname.endsWith(to)
 }
 
-/** Screens that need the room for side-by-side editing. */
-export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || pathname === '/templates'
+/** Screens that need the room: side-by-side editing, and the grid of client cards. */
+export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || pathname === '/templates' || pathname === '/clients'

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 import { AddClientDialog } from '@/components/clients/AddClientDialog'
 import { ArchiveClientDialog } from '@/components/clients/ArchiveClientDialog'
 import { ClientDetailDialog } from '@/components/clients/ClientDetailDialog'
-import { ClientsTable } from '@/components/clients/ClientsTable'
+import { ClientCards, SortPills } from '@/components/clients/ClientCards'
 import { PageHeader } from '@/components/PageHeader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -40,7 +40,7 @@ export function Clients() {
     <>
       <PageHeader title="Clients" description="Your active client roster, with the authorization that needs attention next.">
         <div className="flex items-center gap-3">
-          {!loading && !error && <Badge variant="secondary">{count}</Badge>}
+          {!loading && !error && <Badge variant="outline" className="bg-card">{count}</Badge>}
           <Button onClick={() => setAdding(true)}>
             <Plus /> Add client
           </Button>
@@ -82,29 +82,24 @@ export function Clients() {
       )}
 
       {!loading && clients.length > 0 && (
-        // minmax(0, 1fr) lets the table scroll sideways instead of stretching the page
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" aria-hidden />
-            <Input
-              aria-label="Search clients"
-              className="pl-9"
-              placeholder="Search by name, ID, diagnosis or payor…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+        <div className="grid gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-60 flex-1">
+              <Search className="pointer-events-none absolute top-2.5 left-3.5 size-4 text-muted-foreground" aria-hidden />
+              <Input
+                aria-label="Search clients"
+                className="rounded-full bg-card pl-10 shadow-xs dark:bg-card"
+                placeholder="Search by name, ID, diagnosis or payor…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <SortPills sort={sort} onSort={(key) => setSort((current) => nextSort(current, key))} />
           </div>
           {visible.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No clients match “{query.trim()}”.</p>
           ) : (
-            <ClientsTable
-              clients={visible}
-              sort={sort}
-              onSort={(key) => setSort((current) => nextSort(current, key))}
-              onOpen={setViewing}
-              onImport={goToImport}
-              onArchive={setArchiving}
-            />
+            <ClientCards clients={visible} onOpen={setViewing} onImport={goToImport} onArchive={setArchiving} />
           )}
         </div>
       )}
