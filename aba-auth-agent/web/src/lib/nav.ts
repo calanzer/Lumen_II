@@ -1,4 +1,4 @@
-import { Download, FileSearch, FileText, LayoutTemplate, Upload, Users } from 'lucide-react'
+import { Download, FileSearch, FileText, LayoutTemplate, Settings, Upload, Users } from 'lucide-react'
 
 export const NAV = [
   { to: '/import', label: 'Import', icon: Upload },
@@ -7,6 +7,7 @@ export const NAV = [
   { to: '/generate', label: 'Generate', icon: FileText },
   { to: '/export', label: 'Export', icon: Download },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ] as const
 
 /** The sidebar links that really mean "this step for the period I'm working on". */
@@ -19,4 +20,4 @@ export function isNavActive(to: string, pathname: string): boolean {
 }
 
 /** Screens that need the room for side-by-side editing. */
-export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || pathname === '/templates'
+export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || ['/templates', '/settings'].includes(pathname)

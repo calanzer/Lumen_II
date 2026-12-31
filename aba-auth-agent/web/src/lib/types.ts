@@ -332,3 +332,36 @@ export interface TemplateInfo {
   active: ActiveTemplate | null
   default_sections: string[]
 }
+
+export interface Profile {
+  name: string
+  credential: string
+}
+
+/** Shared by everyone in the practice. Percentages are 0 to 100. */
+export interface PracticeSettings {
+  pace_green_percent: number
+  pace_yellow_percent: number
+  not_seen_days: number
+  reassessment_lead_days: number
+  supervision_target_percent: number
+  min_contacts_per_month: number
+  min_observations_per_month: number
+  week_starts_on: 'monday' | 'sunday'
+  custom_client_fields: string[]
+}
+
+export interface ServiceType {
+  code: string
+  label: string
+  minutes_per_unit: number
+  delivered_by: 'bcba' | 'technician' | 'either'
+  counts_as_direct: boolean
+  counts_as_supervision: boolean
+}
+
+export interface SettingsData {
+  profile: Profile
+  practice: PracticeSettings
+  service_types: ServiceType[]
+}

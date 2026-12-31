@@ -10,7 +10,11 @@ import type {
   Payor,
   PeriodCard,
   PeriodDetail,
+  PracticeSettings,
+  Profile,
   SavedData,
+  ServiceType,
+  SettingsData,
   TemplateDraft,
   TemplateInfo,
   User,
@@ -116,4 +120,9 @@ export const api = {
   saveTemplate: (payor: string, name: string, draft: TemplateDraft) =>
     request<TemplateInfo>(`/api/templates/${payor}`, json('PUT', { name, ...draft })),
   useDefaultTemplate: (payor: string) => request<TemplateInfo>(`/api/templates/${payor}`, { method: 'DELETE' }),
+
+  settings: () => request<SettingsData>('/api/settings'),
+  saveProfile: (profile: Profile) => request<Profile>('/api/settings/profile', json('PUT', profile)),
+  savePractice: (practice: PracticeSettings) => request<PracticeSettings>('/api/settings/practice', json('PUT', practice)),
+  saveServiceTypes: (rows: ServiceType[]) => request<ServiceType[]>('/api/settings/service-types', json('PUT', rows)),
 }

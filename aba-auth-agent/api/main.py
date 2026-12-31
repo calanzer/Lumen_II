@@ -18,7 +18,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 load_dotenv()  # ANTHROPIC_API_KEY
 
-from api import auth, clients, imports, periods, reference, templates  # noqa: E402
+from api import auth, clients, imports, periods, reference, settings, templates  # noqa: E402
 from auth_config import load_auth_config  # noqa: E402
 from data.store import init_db  # noqa: E402
 
@@ -65,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(clients.router, dependencies=protected)
     app.include_router(periods.router, dependencies=protected)
     app.include_router(templates.router, dependencies=protected)
+    app.include_router(settings.router, dependencies=protected)
     app.include_router(imports.router)  # its routes declare require_user themselves
 
     @app.get("/api/health")
