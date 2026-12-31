@@ -53,16 +53,19 @@ Defined once in `src/index.css`. Components use token classes (`bg-primary`, `te
 
 | Token | Light | Role |
 |---|---|---|
-| `primary` | `#0B7285` teal | Main actions, links, focus accents, brand mark |
-| `foreground` | `#1A2B3C` navy | Body text and headings |
-| `secondary`, `muted` | `#F0F7F9` | Quiet backgrounds |
-| `accent` | `#E6F4F7` | Hover and selected states |
-| `muted-foreground` | `#5B6B7B` | Secondary text |
-| `border`, `input` | `#DCE5EA` | Borders |
-| `success` | `#059669` | Complete, healthy |
-| `warning` | `#D97706` | Needs a look |
-| `destructive` | `#DC2626` | Errors, blocking problems |
-| `chart-1` to `chart-5` | teal, slate, amber, violet, emerald | Recharts series |
+| `primary` | `#4F4DAD` iris (blue-violet) | Main actions, links, focus accents, brand mark |
+| `foreground` | `#212033` ink | Body text and headings |
+| `background` | `#F3F3FA` | Page background, a pale cool grey; cards and the sidebar stay white |
+| `secondary`, `muted` | `#F2F2FB` | Quiet backgrounds |
+| `accent` | `#EBECFF` | Hover and selected states |
+| `muted-foreground` | `#626278` | Secondary text |
+| `border`, `input` | `#E1E2ED` | Borders |
+| `success` | `#298954` | Complete, healthy |
+| `warning` | `#CC7200` | Needs a look |
+| `destructive` | `#D02B31` | Errors, blocking problems |
+| `chart-1` to `chart-5` | iris, teal, amber, rose, green | Recharts series |
+
+Values are written in OKLCH in `index.css`; the hex above is for reference. The brand mark in the sidebar is inline SVG filled with `primary`, so it follows the theme; `public/favicon.svg` repeats the hex by hand. Iris replaced the original teal and navy in December 2026.
 
 Dark mode: the dark values are defined (`.dark` class) but there is no toggle yet. Radius is `0.625rem`. Cards, tables and form controls come from shadcn unchanged.
 

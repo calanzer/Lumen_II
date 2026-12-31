@@ -18,7 +18,11 @@ import { cn } from '@/lib/utils'
 function Brand() {
   return (
     <div className="flex items-center gap-2 font-semibold tracking-tight">
-      <img src="/favicon.svg" alt="" className="size-7" />
+      <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
+        <rect width="32" height="32" rx="7" className="fill-primary" />
+        <path d="M16 6l9 10-9 10-9-10z" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinejoin="round" />
+        <path d="M16 11.5l4.8 4.5-4.8 4.5-4.8-4.5z" fill="#fff" />
+      </svg>
       Lumen ABA
     </div>
   )
