@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { isNavActive, isWidePage, NAV } from '@/lib/nav'
+import { isNavActive, isWidePage, navFor } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 
 function Brand() {
@@ -65,6 +65,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
 
 export function AppShell() {
   const { pathname } = useLocation()
+  const nav = navFor(useAuth().user?.role)
   return (
     <div className="min-h-svh md:grid md:grid-cols-[15rem_1fr]">
       {/* Wide screens: fixed sidebar */}
@@ -73,7 +74,7 @@ export function AppShell() {
           <Brand />
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -102,7 +103,7 @@ export function AppShell() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {NAV.map(({ to, label, icon: Icon }) => (
+              {nav.map(({ to, label, icon: Icon }) => (
                 <DropdownMenuItem key={to} asChild>
                   <NavLink to={to}>
                     <Icon /> {label}

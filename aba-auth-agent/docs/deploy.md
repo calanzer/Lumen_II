@@ -1,185 +1,97 @@
-# Deployment Guide — ABA Authorization Agent
-
-## Architecture
+# Putting Lumen on AWS
 
 ```
-Browser (BCBA)
-    │  HTTPS
-    ▼
-Nginx (TLS) → uvicorn: API + built web app → Anthropic API
-                          │
-                       SQLite DB
+Browser ──https──> nginx ──> Lumen (one process) ──https──> Claude API
+                               │
+                             SQLite on an encrypted disk ──nightly──> encrypted S3 bucket
 ```
 
-Single process (keep it to one worker: import and generation jobs live in memory), local SQLite, outbound HTTPS to Anthropic. ~$25-50/month total.
+One small EC2 server. Expect roughly $20 a month from AWS (server about $12, public address about $4, disk about $2.50, backups cents), plus Claude usage. Check the current prices for your region.
 
-Push to GitHub → auto-deploys via GitHub Actions. After initial setup, you never SSH into the server again.
+**Do not use Lightsail.** An earlier version of this guide did. Lightsail is not on [AWS's list of HIPAA-eligible services](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/), so the AWS agreement doesn't cover client data there. Everything below (EC2, EBS, S3, Systems Manager, CloudFormation, KMS) is on it.
 
----
+## 1. Agreements, before any real client data
 
-## Prerequisites
+1. **AWS.** Secure the account first: turn on MFA for the root user. Then open [AWS Artifact](https://console.aws.amazon.com/artifact/) → **Agreements** → **Account agreements**, select the Business Associate Addendum, download and read it, and choose **Accept agreement**.
+2. **Anthropic.** Make a separate organization in the Claude Console for Lumen. HIPAA readiness covers a whole organization and [can't be turned off](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#hipaa-readiness). An admin opens [Data privacy](https://platform.claude.com/data-controls/privacy) and follows the **HIPAA compliance** card; without the card, contact [sales](https://claude.com/contact-sales). It can take an hour to apply. Then create an API key **in that organization**.
 
-1. **Anthropic API key** with a signed BAA. Contact [Anthropic sales](https://www.anthropic.com/contact-sales). See [BAA docs](https://privacy.claude.com/en/articles/8114513-business-associate-agreements-baa-for-commercial-customers).
-2. **AWS Lightsail instance** ($5-10/month, BAA included). Create a $10 Ubuntu 22.04 instance in the [Lightsail console](https://lightsail.aws.amazon.com/).
-3. **A domain name** with DNS pointed at your Lightsail static IP.
-4. **GitHub repo** (private) containing this codebase.
+What Lumen sends (Messages API, inline PDFs, prompt caching, thinking, effort) is all marked HIPAA eligible there. Check that table again before adding another API feature. Client data must not go through the Claude Console, claude.ai or Claude Code under this agreement.
 
----
+## 2. Make the server (about 10 minutes)
 
-## One-Time Server Setup (~15 minutes)
+1. Sign in to the [AWS console](https://console.aws.amazon.com/) and pick a region at the top right, such as **US West (Oregon)**.
+2. Open **CloudFormation** → **Create stack** → **With new resources**. Choose **Upload a template file** and pick [`deploy/aws.yaml`](../deploy/aws.yaml).
+3. Name the stack `lumen`, leave the settings as they are, tick the box about IAM resources, and create it. It uses the region's default VPC.
+4. When it says **CREATE_COMPLETE**, open the **Outputs** tab. At your domain provider, add an **A record** (for example `app.yourpractice.com`) pointing to `ServerAddress`.
 
-SSH into your Lightsail instance and run this entire block:
+The template gives you an encrypted disk, a fixed address, only ports 80 and 443 open, and a private encrypted backup bucket the server can add to but not delete from. There is no SSH; you connect through your AWS sign-in.
+
+Don't update this stack to change the server later. A new Ubuntu image would mean a new server; the template blocks that from deleting the old one, but the update will fail.
+
+## 3. Install Lumen (about 10 minutes)
+
+Open the `Connect` link from the Outputs tab (Session Manager; allow a few minutes after the server starts). Then:
 
 ```bash
-# Install dependencies
-sudo apt update && sudo apt install -y \
-    python3.11 python3.11-venv python3-pip \
-    nginx certbot python3-certbot-nginx sqlite3 nodejs npm
-
-# Clone your repo
-git clone https://github.com/<you>/<repo>.git /opt/aba-auth-agent
-cd /opt/aba-auth-agent/aba-auth-agent
-
-# Python environment
-python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# Build the web app (needs Node 20+; if apt's nodejs is older, install a current one first)
-(cd web && npm ci && npm run build)
-
-# Set API key
-cp .env.example .env
-nano .env  # Set ANTHROPIC_API_KEY=sk-ant-...
-
-# Remove default auth config (app will regenerate on first launch)
-rm -f config/auth_config.yaml
-
-# Create systemd service
-sudo tee /etc/systemd/system/aba-auth-agent.service > /dev/null <<'UNIT'
-[Unit]
-Description=ABA Authorization Agent
-After=network.target
-
-[Service]
-Type=simple
-User=ubuntu
-WorkingDirectory=/opt/aba-auth-agent/aba-auth-agent
-Environment="PATH=/opt/aba-auth-agent/aba-auth-agent/.venv/bin:/usr/bin"
-Environment="ABA_HTTPS_ONLY=1"
-ExecStart=/opt/aba-auth-agent/aba-auth-agent/.venv/bin/uvicorn api.main:app \
-    --host 127.0.0.1 --port 8000
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-
-sudo systemctl enable --now aba-auth-agent
-
-# Nginx reverse proxy
-sudo tee /etc/nginx/sites-available/aba-auth-agent > /dev/null <<'NGINX'
-server {
-    listen 80;
-    server_name yourdomain.com;
-    client_max_body_size 50m;   # reports can be up to 50 MB
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 120;
-    }
-}
-NGINX
-
-sudo ln -sf /etc/nginx/sites-available/aba-auth-agent /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
-
-# TLS certificate (auto-renews)
-sudo certbot --nginx -d yourdomain.com
-
-# Daily database backups
-sudo tee /etc/cron.daily/backup-aba-db > /dev/null <<'CRON'
-#!/bin/bash
-BACKUP_DIR=/opt/aba-auth-agent/backups
-mkdir -p "$BACKUP_DIR"
-sqlite3 /opt/aba-auth-agent/aba-auth-agent/data/aba_auth.db ".backup '$BACKUP_DIR/aba_auth_$(date +%Y%m%d).db'"
-find "$BACKUP_DIR" -name "*.db" -mtime +30 -delete
-CRON
-sudo chmod +x /etc/cron.daily/backup-aba-db
+sudo -i
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub
 ```
 
-App is live at `https://yourdomain.com`. Change the default password on first login.
+Copy the line it prints into the GitHub repository under **Settings → Deploy keys → Add deploy key**. Leave write access off. Then:
 
----
-
-## GitHub Actions Auto-Deploy
-
-Add this file to your repo so pushes to `main` deploy automatically. You never need to SSH again after initial setup.
-
-Create `.github/workflows/deploy.yml`:
-
-```yaml
-name: Deploy
-
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'aba-auth-agent/**'
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to server
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ubuntu
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            cd /opt/aba-auth-agent
-            git pull origin main
-            cd aba-auth-agent
-            source .venv/bin/activate
-            pip install -q -r requirements.txt
-            (cd web && npm ci && npm run build)
-            sudo systemctl restart aba-auth-agent
+```bash
+git clone git@github.com:calanzer/Lumen_II.git /opt/lumen
+/opt/lumen/aba-auth-agent/deploy/install.sh app.yourpractice.com you@yourpractice.com
 ```
 
-### Set up the GitHub secrets
+GitHub's key fingerprints are [published here](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints); compare before answering `yes`. The script asks for the Anthropic API key. The domain must already point at the server, because the certificate is issued at the end. If a step fails, fix it and run the script again.
 
-In your GitHub repo, go to **Settings → Secrets and variables → Actions** and add:
+Add yourself, then sign in at your domain with the temporary password. You'll choose your own password and link your phone.
 
-| Secret | Value |
-|--------|-------|
-| `SERVER_HOST` | Your Lightsail static IP (e.g., `54.123.45.67`) |
-| `SERVER_SSH_KEY` | The private key for your Lightsail instance (paste the full PEM contents) |
+```bash
+lumen-users add-user yourname --name "Your Name" --role admin
+```
 
-That's it. Push code → GitHub deploys it → app restarts.
+## 4. Check before using real data
 
----
+- [ ] Both agreements are accepted, and the API key is from the HIPAA-ready organization
+- [ ] Signing in asks for a phone code, and **Activity log** shows it
+- [ ] A sample report from `samples/files/` imports, generates and exports
+- [ ] `systemctl start lumen-backup && journalctl -u lumen-backup -n 3` says "Backed up to s3://…"
+- [ ] A restore works (below). Do this once now, while the data is only samples
+- [ ] CloudTrail has a trail (CloudTrail → **Create trail**), which keeps a record of actions in the AWS account
+- [ ] The repository is private
+- [ ] You have a written risk assessment and policies (who gets access, what to do in a breach, how often the activity log is reviewed). HIPAA requires these, and no hosting setup provides them
 
-## Post-Deploy Checklist
+## Running it
 
-- [ ] Change default login credentials (`bcba_reviewer` / `changeme`)
-- [ ] Verify HTTPS works
-- [ ] Test the full workflow (import → review → generate → export)
-- [ ] Make sure `ABA_LOCAL_NO_LOGIN` is not set on the server
-- [ ] Push a small change to verify GitHub Actions deploy works
-- [ ] Confirm Anthropic BAA is signed
-- [ ] Check backups are running (`ls /opt/aba-auth-agent/backups/`)
+Connect as in step 3 and run these with `sudo`.
 
----
+| To | Run |
+|---|---|
+| Install the latest version (backs up first) | `/opt/lumen/aba-auth-agent/deploy/update.sh` |
+| Add someone, each person with their own account | `lumen-users add-user jane --name "Jane Doe"` |
+| Handle a lost phone or forgotten password | `lumen-users reset-phone jane`, `lumen-users reset-password jane` |
+| Remove someone, the day they leave | `lumen-users remove-user jane` |
+| See why something failed | `journalctl -u lumen -n 50` |
+| Check that backups ran | `systemctl status lumen-backup`, or `restore.sh` below |
+| Replace the API key | edit `/etc/lumen/lumen.env`, then `systemctl restart lumen` |
 
-## Scaling Later
+Updates are a command rather than an automatic deploy on every push. Automatic deploys would put a key to a server with client data inside GitHub, and would restart Lumen in the middle of someone's import.
 
-This handles 1-5 BCBAs. If you outgrow it:
+Ubuntu's security updates install themselves, restarting the server at 10:00 UTC when needed. Nothing sends an alert if a backup fails or the site goes down, so check weekly.
 
-- **More users:** Migrate SQLite → PostgreSQL (AWS RDS, ~$15/month). The queries in `data/store.py` are standard SQL and port directly.
-- **Multiple clinics:** Scope data per user with the `user_id` column (already planned in the schema).
+### Restoring
+
+```bash
+/opt/lumen/aba-auth-agent/deploy/restore.sh                               # list the newest backups
+/opt/lumen/aba-auth-agent/deploy/restore.sh lumen-20270101T090000Z.tar.gz # put one back
+```
+
+Backups run nightly at 09:00 UTC and are kept for 90 days, so at worst a day of work is lost. The data that was replaced stays in `/var/lib/lumen/before-restore-…`.
+
+If the whole server is lost, do steps 2 and 3 again under a new stack name, copy the old backup into the new bucket's `backups/` folder in the S3 console, and restore it.
+
+## Growing
+
+This suits one practice with a few BCBAs. Everyone signed in sees every client. More than one practice, or limiting staff to their own clients, needs changes in the app first, as does more than one server (SQLite and the in-memory jobs assume one).

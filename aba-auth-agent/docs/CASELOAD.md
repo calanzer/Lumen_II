@@ -46,7 +46,7 @@ The tracker had only finished its first milestone, so its other screens were nev
 - **The "your data stays on this computer" notice.** It would be false here.
 - **Demo data.** It needs the session and staff tables; bring the generator back with the caseload board.
 
-**Before real session data goes in:** this module stores far more client data than Lumen does today (every session, with dates and staff). The gaps listed in `DESIGN.md` under Security notes (no audit log, no per-user roles) and the hosting decision should be settled first. Clients are also not assigned to a BCBA yet, so every signed-in user sees the whole roster.
+**Before real session data goes in:** this module stores far more client data than Lumen does today (every session, with dates and staff). Lumen now has an activity log, `clinician` and `admin` roles, and a hosting guide (`deploy.md`); the server should be set up that way first. Clients are also not assigned to a BCBA yet, so every signed-in user sees the whole roster.
 
 ## 4. Data model
 

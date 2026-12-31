@@ -25,7 +25,13 @@ cp .env.example .env
 
 The app is at `http://localhost:8000`.
 
-**Default login:** username `bcba_reviewer`, password `changeme` (stored hashed in `config/auth_config.yaml`, created on first run; change it before anyone else uses the app).
+There is no default login. Add yourself, then sign in with the temporary password it prints (you choose your own on the way in):
+
+```bash
+.venv/bin/python manage.py add-user <username> --name "Your Name" --role admin
+```
+
+`manage.py --help` lists the rest: resetting a password or phone, changing roles, removing someone. Accounts are kept in `config/auth_config.yaml`, which is never committed.
 
 ## Development
 
@@ -84,7 +90,9 @@ To customize a template: replace the auto-generated file in `templates/` with yo
 aba-auth-agent/
 ├── api/                       # FastAPI: login, clients, periods, imports, templates, settings; serves web/dist
 ├── web/                       # React app (Vite, TypeScript, shadcn/ui, Tailwind v4)
-├── auth_config.py             # Login file loader (config/auth_config.yaml)
+├── auth_config.py             # Accounts file (config/auth_config.yaml)
+├── manage.py                  # Add and remove users, reset passwords and phones
+├── deploy/                    # AWS template and server scripts (see docs/deploy.md)
 ├── data/                      # SQLite store
 ├── docs/                      # DESIGN.md, CASELOAD.md (caseload tracking spec), PARITY.md, deploy.md, payor_requirements.md
 ├── pipeline/                  # Core processing modules

@@ -1,0 +1,33 @@
+[Unit]
+Description=Lumen ABA
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lumen
+WorkingDirectory=/opt/lumen/aba-auth-agent
+Environment=ABA_PRODUCTION=1
+Environment=ABA_DB_PATH=/var/lib/lumen/aba_auth.db
+Environment=ABA_AUTH_CONFIG=/var/lib/lumen/auth_config.yaml
+Environment=PYTHONDONTWRITEBYTECODE=1
+# ANTHROPIC_API_KEY, readable only by root
+EnvironmentFile=/etc/lumen/lumen.env
+# One worker only: imports and half-finished sign-ins live in memory
+ExecStart=/opt/lumen/aba-auth-agent/.venv/bin/uvicorn api.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+# The app can write to its data folder and nowhere else
+StateDirectory=lumen
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+# ...and can't pick up the server's AWS permissions
+IPAddressDeny=169.254.169.254
+
+[Install]
+WantedBy=multi-user.target

@@ -104,7 +104,9 @@ All routes except `/api/health` and `/api/auth/login` require a signed-in sessio
 
 | Route | Purpose |
 |---|---|
-| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session. 5 failed attempts per username locks it for 5 minutes. |
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session. 5 failed attempts (passwords and codes together) lock a username for 5 minutes. |
+| `POST /api/auth/code`, `POST /api/auth/password` | The rest of a sign-in. Each step answers with the user, or `{"next": "code" / "password" / "link_phone"}`. |
+| `GET /api/audit` | The activity log, newest first (`before`, `username`, `limit`). Administrators only. |
 | `GET /api/payors` | The payor list. |
 | `GET /api/clients`, `POST /api/clients` | The active roster, each with their latest authorization period (days left, status); add a client. Duplicate client IDs are refused however they're written. |
 | `GET /api/clients/{id}` | One client with every authorization period, newest first (summaries only, no report contents). |
@@ -128,12 +130,17 @@ Types the frontend uses are in `web/src/lib/types.ts` and mirror these responses
 
 ## Security notes
 
-- Session in a signed cookie, `SameSite=Lax`, which stops other sites from making the browser send it on cross-site POSTs (uploads and answers). Set `ABA_HTTPS_ONLY=1` behind HTTPS so the cookie is Secure.
+- `ABA_PRODUCTION=1` turns on everything the real server needs: Secure cookies, a phone code for every sign-in, HSTS, no API docs, and no local sign-in skip. The app refuses to start in this mode with a short signing key or the old default password.
+- Accounts live in one owner-only file (`config/auth_config.yaml`) that `manage.py` and the server both edit under a lock. There is no default account, and the signing key is random. The key published in earlier versions is replaced the first time it is seen.
+- **Two-step sign-in:** password, then a TOTP code (RFC 6238, `api/totp.py`). A code works once. Temporary passwords must be replaced on the way in.
+- **Roles:** `clinician` (everything clinical) and `admin` (also the activity log). All signed-in users share one client list; access isn't limited per client.
+- **Sessions** are rows in the database; the signed `SameSite=Lax` cookie only holds a token. They end on sign-out, after 30 idle minutes, after 12 hours, and at once when a user is removed or reset. The browser also clears the screen after 30 minutes without use.
+- **Activity log** (`api/audit.py`): one entry per request that touches client data, written before the answer is sent, so nothing is shown if it can't be logged. It holds ids, never names or report contents. Database triggers refuse edits and deletes from the app; someone with full control of the server could still alter the file, which is what the write-only off-server backups are for.
 - Unknown usernames take as long to reject as wrong passwords; failures are rate-limited per username.
 - A job belongs to the user who started it; others get a 404.
 - **Skipping sign-in locally (opt-in).** Set `ABA_LOCAL_NO_LOGIN=1` and a request is treated as signed in as "Local tester" (marked `local: true`, shown as a **Local** badge in the sidebar) only if *all* of these hold: the connection comes from a loopback address; the `Host` header is `localhost`, `127.0.0.1` or `::1` (stops DNS rebinding); there are no proxy headers (`X-Forwarded-*`, `X-Real-IP`, `Forwarded`); the browser does not report `Sec-Fetch-Site: cross-site`; and any `Origin` header is itself loopback. The last two matter because any website you visit can make your browser send requests to `localhost`, so a plain "is it local" check would let another page archive your clients. Each condition has a test that fails without it. A real session still takes priority, and the flag is off unless set, so a deployed copy is unaffected.
 - Uploaded bytes are dropped from memory once the report has been read.
-- **Not yet addressed:** the app has no audit log, no per-user roles, the lockout counter and the jobs are in memory (a restart clears them), and nothing here is a HIPAA compliance claim. See the gap list in the project notes before handling real client data.
+- **Not yet addressed:** access is not limited per client, the lockout counter and the jobs are in memory (a restart clears them), and nothing here is a HIPAA compliance claim: the agreements, risk assessment and policies in `docs/deploy.md` are part of it too.
 
 ## Running it
 
@@ -154,7 +161,8 @@ npm run build
 |---|---|
 | `ABA_DB_PATH` | Use a different SQLite file (for tests and demos). |
 | `ABA_AUTH_CONFIG` | Use a different login file than `config/auth_config.yaml`. |
-| `ABA_HTTPS_ONLY` | Mark the session cookie Secure. |
+| `ABA_PRODUCTION` | Everything the real server needs (see Security notes). |
+| `ABA_HTTPS_ONLY` | Mark the session cookie Secure without the rest of production mode. |
 | `ABA_LOCAL_NO_LOGIN` | Skip sign-in for plain same-machine requests (see Security notes). The `lumen-api` run configuration sets it. |
 | `ANTHROPIC_API_KEY` | In `.env`; used by the pipeline. |
 
