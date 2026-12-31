@@ -104,6 +104,28 @@ def init_db():
                 updated_at TEXT NOT NULL
             );
 
+            -- Settings saved as JSON. scope is 'practice' (shared) or 'user:<username>'.
+            CREATE TABLE IF NOT EXISTS app_settings (
+                scope TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            -- Billing codes. A removed code is kept (is_active = 0) so records that use it
+            -- can still show its label. An empty table means the defaults are in use.
+            CREATE TABLE IF NOT EXISTS service_types (
+                code TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                minutes_per_unit INTEGER NOT NULL,
+                delivered_by TEXT NOT NULL,
+                counts_as_direct INTEGER NOT NULL,
+                counts_as_supervision INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_payor_templates_payor
                 ON payor_templates(payor, is_active);
 
@@ -474,3 +496,58 @@ def clear_active_template(payor: str):
     """Go back to the built-in default for a payor (keeps saved templates)."""
     with get_db() as conn:
         conn.execute("UPDATE payor_templates SET is_active = 0 WHERE payor = ?", (payor,))
+
+
+# ── Settings and service types ───────────────────────────────────────
+
+def get_settings(scope: str) -> dict:
+    """What has been saved for a scope ('practice' or 'user:<username>'); {} if nothing has."""
+    with get_db() as conn:
+        row = conn.execute("SELECT value FROM app_settings WHERE scope = ?", (scope,)).fetchone()
+    return json.loads(row["value"]) if row else {}
+
+
+def save_settings(scope: str, value: dict):
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO app_settings (scope, value, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(scope) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at""",
+            (scope, json.dumps(value), _now()),
+        )
+
+
+def list_service_types() -> list[dict]:
+    """The service types in use, in the order they were saved. Empty until some are saved."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT code, label, minutes_per_unit, delivered_by, counts_as_direct, counts_as_supervision
+               FROM service_types WHERE is_active = 1 ORDER BY position"""
+        ).fetchall()
+    return [
+        {
+            **dict(row),
+            "counts_as_direct": bool(row["counts_as_direct"]),
+            "counts_as_supervision": bool(row["counts_as_supervision"]),
+        }
+        for row in rows
+    ]
+
+
+def replace_service_types(service_types: list[dict]):
+    """Make this list the service types in use. Codes left out are deactivated, not deleted."""
+    now = _now()
+    with get_db() as conn:
+        conn.execute("UPDATE service_types SET is_active = 0, updated_at = ? WHERE is_active = 1", (now,))
+        conn.executemany(
+            """INSERT INTO service_types
+               (code, label, minutes_per_unit, delivered_by, counts_as_direct, counts_as_supervision,
+                position, is_active, created_at, updated_at)
+               VALUES (:code, :label, :minutes_per_unit, :delivered_by, :counts_as_direct,
+                       :counts_as_supervision, :position, 1, :now, :now)
+               ON CONFLICT(code) DO UPDATE SET
+                   label = excluded.label, minutes_per_unit = excluded.minutes_per_unit,
+                   delivered_by = excluded.delivered_by, counts_as_direct = excluded.counts_as_direct,
+                   counts_as_supervision = excluded.counts_as_supervision,
+                   position = excluded.position, is_active = 1, updated_at = excluded.updated_at""",
+            [{**row, "position": i, "now": now} for i, row in enumerate(service_types)],
+        )

@@ -82,11 +82,11 @@ To customize a template: replace the auto-generated file in `templates/` with yo
 
 ```
 aba-auth-agent/
-├── api/                       # FastAPI: login, clients, periods, imports, templates; serves web/dist
+├── api/                       # FastAPI: login, clients, periods, imports, templates, settings; serves web/dist
 ├── web/                       # React app (Vite, TypeScript, shadcn/ui, Tailwind v4)
 ├── auth_config.py             # Login file loader (config/auth_config.yaml)
 ├── data/                      # SQLite store
-├── docs/                      # DESIGN.md, PARITY.md, deploy.md, payor_requirements.md
+├── docs/                      # DESIGN.md, CASELOAD.md (caseload tracking spec), PARITY.md, deploy.md, payor_requirements.md
 ├── pipeline/                  # Core processing modules
 │   ├── classifier.py          # PDF type detection (native vs scanned)
 │   ├── extractor.py           # Claude API extraction + pdfplumber validation

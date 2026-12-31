@@ -90,12 +90,13 @@ Dark mode: the dark values are defined (`.dark` class) but there is no toggle ye
 | Generate | `/periods/:id/generate` | **Built** (parity) | Progress since prior authorization, incomplete-data and stale warnings, background job with progress and cross-check result (including "could not run"), side-by-side source data and editable text per section with word-count hints, flags, autosave. Regenerating asks first, and drops pending edits so a late save can't overwrite the new draft. |
 | Export | `/periods/:id/export` | **Built** (parity) | Summary cards, payor choice (fixed for template-driven narratives), sign-off checkbox the server also requires, Word download, mark as submitted. |
 | Templates | `/templates` | **Built** (parity) | Per payor: current template or built-in default, reset, analyze a past report, editable sections (rename, describe, reorder, add, delete), style notes, name, save, discard. One draft kept per payor while you switch. |
+| (from the Caseload Tracker) | `/settings` | **Built** | Name and credential per user; pacing and supervision thresholds, custom client field names and service types shared by the practice. Each card saves on its own. Nothing reads these until the caseload board is built. |
 
 The sidebar's Review, Generate and Export links open that step for the period you worked on last (remembered in the browser), or ask you to choose a client.
 
 Screens not rebuilt yet show a "Not in the new interface yet" card with a link to the current app. Both apps read and write the same database, so work carries across.
 
-Migration order: Review, Generate, Export, Templates (Import and Clients are done). Then retire Streamlit and move `caseload-app` onto the same component system.
+The offline Caseload Tracker (`caseload-app/`) has been merged into this app. Its Settings screen is built; the rest is specified in [CASELOAD.md](CASELOAD.md).
 
 ## API
 
@@ -117,6 +118,8 @@ All routes except `/api/health` and `/api/auth/login` require a signed-in sessio
 | `POST /api/periods/{id}/export` | Build the Word document (requires `confirmed: true`). Marks the period exported. Filename is sanitized. |
 | `POST /api/periods/{id}/submitted` | Mark submitted; only after export. |
 | `GET/PUT/DELETE /api/templates/{payor}`, `POST /api/templates/analyze` | Template library: read, save, go back to the built-in layout, analyze a past report (nothing is stored from the upload). |
+| `GET /api/settings` | Everything the Settings screen shows, with defaults for whatever hasn't been saved. |
+| `PUT /api/settings/profile`, `/practice`, `/service-types` | Save one part. The profile is per user; the rest is shared. A service type left out of the list is deactivated, not deleted. |
 | `POST /api/imports` (multipart `file`) | Start an import. PDF or `.docx`, 50 MB max. Returns the job. |
 | `GET /api/imports/{id}` | Job state: `stage`, `questions`, `error`, `result`. |
 | `POST /api/imports/{id}/answers` | Supply what the report left out (client, payor, period). Refused with a reason if incomplete. |

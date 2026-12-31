@@ -1,4 +1,4 @@
-import { Download, FileSearch, FileText, LayoutTemplate, Upload, Users } from 'lucide-react'
+import { Download, FileSearch, FileText, LayoutTemplate, Settings, Upload, Users } from 'lucide-react'
 
 export const NAV = [
   { to: '/import', label: 'Import', icon: Upload },
@@ -7,6 +7,7 @@ export const NAV = [
   { to: '/generate', label: 'Generate', icon: FileText },
   { to: '/export', label: 'Export', icon: Download },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ] as const
 
 /** The sidebar links that really mean "this step for the period I'm working on". */
@@ -18,5 +19,5 @@ export function isNavActive(to: string, pathname: string): boolean {
   return PERIOD_STEPS.includes(to) && /^\/periods\/[^/]+\//.test(pathname) && pathname.endsWith(to)
 }
 
-/** Screens that need the room: side-by-side editing, and the grid of client cards. */
-export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || pathname === '/templates' || pathname === '/clients'
+/** Screens that need the room: side-by-side editing, settings, and the grid of client cards. */
+export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || ['/clients', '/templates', '/settings'].includes(pathname)
