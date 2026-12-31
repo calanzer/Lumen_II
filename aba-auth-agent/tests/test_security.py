@@ -1,8 +1,12 @@
 """Accounts, two-step sign-in, sessions, roles, the activity log and production start-up checks."""
 
+import os
 import re
 import sqlite3
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 import yaml
@@ -302,3 +306,32 @@ class TestProductionStart:
         assert reply.headers["cache-control"] == "no-store" and reply.headers["x-frame-options"] == "DENY"
         assert "strict-transport-security" in reply.headers
         assert '"paths"' not in production.get("/openapi.json").text
+
+
+class TestRemoteUserCommand:
+    """deploy/users.sh runs for whoever sends the command, so it must never show them a password."""
+
+    def test_a_temporary_password_is_stored_and_not_printed(self, tmp_path):
+        root = Path(__file__).parent.parent
+        aws, users = tmp_path / "aws", tmp_path / "lumen-users"
+        aws.write_text(f'#!/bin/bash\nfor a; do [[ $a == file://* ]] && cp "${{a#file://}}" {tmp_path}/stored; done; true\n')
+        users.write_text(f'#!/bin/bash\nexec {sys.executable} {root}/manage.py "$@"\n')
+        for script in (aws, users):
+            script.chmod(0o755)
+        (tmp_path / "aws.env").write_text("AWS_DEFAULT_REGION=us-west-2\n")
+        env = {
+            **os.environ,
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "LUMEN_USERS": str(users),
+            "LUMEN_AWS_ENV": str(tmp_path / "aws.env"),
+            "ABA_AUTH_CONFIG": str(tmp_path / "auth.yaml"),
+            "ABA_DB_PATH": str(tmp_path / "users.db"),
+        }
+        command = [str(root / "deploy" / "users.sh"), "add-user", "jane", "Jane Doe", "admin"]
+        done = subprocess.run(command, env=env, capture_output=True, text=True)
+
+        password = (tmp_path / "stored").read_text()
+        saved = yaml.safe_load((tmp_path / "auth.yaml").read_text())["credentials"]["usernames"]["jane"]
+        assert done.returncode == 0 and auth_config.password_matches(password, saved["password"])
+        assert saved["name"] == "Jane Doe" and saved["role"] == "admin"
+        assert password not in done.stdout + done.stderr

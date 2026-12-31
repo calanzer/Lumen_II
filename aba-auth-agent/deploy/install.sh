@@ -13,8 +13,8 @@ if [ "$here" != /opt/lumen/aba-auth-agent/deploy ]; then
     echo "Lumen must be in /opt/lumen. This copy is in $here." >&2
     exit 1
 fi
-if [ ! -s /etc/lumen/backup.env ]; then
-    echo "/etc/lumen/backup.env is missing. The server should be made with deploy/aws.yaml." >&2
+if [ ! -s /etc/lumen/aws.env ]; then
+    echo "/etc/lumen/aws.env is missing. The server should be made with deploy/aws.yaml." >&2
     exit 1
 fi
 
@@ -47,12 +47,7 @@ id lumen >/dev/null 2>&1 || useradd --system --home-dir /var/lib/lumen --shell /
 install -d -m 700 -o lumen -g lumen /var/lib/lumen
 "$here/build.sh"
 
-if [ ! -s /etc/lumen/lumen.env ]; then
-    read -rsp "Paste the Anthropic API key (it won't show), then press Enter: " key
-    echo
-    [ -n "$key" ] || { echo "No key entered." >&2; exit 1; }
-    (umask 077 && printf 'ANTHROPIC_API_KEY=%s\n' "$key" > /etc/lumen/lumen.env)
-fi
+"$here/api-key.sh"
 
 cat > /usr/local/bin/lumen-users <<'WRAPPER'
 #!/bin/bash
@@ -77,8 +72,8 @@ ln -sf /etc/nginx/sites-available/lumen /etc/nginx/sites-enabled/lumen
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl reload nginx
+# The domain must already point here
 certbot --nginx --non-interactive --agree-tos --redirect --keep-until-expiring -m "$email" -d "$domain"
 
 echo
 echo "Lumen is running at https://$domain"
-echo "Next, add yourself:  sudo lumen-users add-user <username> --name \"Your Name\" --role admin"

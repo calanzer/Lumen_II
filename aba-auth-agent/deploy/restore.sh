@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 set -a
 # shellcheck source=/dev/null
-. /etc/lumen/backup.env
+. /etc/lumen/aws.env
 set +a
 
 if [ $# -ne 1 ]; then
