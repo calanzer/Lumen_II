@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { AppShell } from '@/components/AppShell'
 import { ServerDown } from '@/components/ServerDown'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Activity } from '@/pages/Activity'
 import { Clients } from '@/pages/Clients'
 import { Export } from '@/pages/Export'
 import { Generate } from '@/pages/Generate'
@@ -45,6 +46,7 @@ export default function App() {
               <Route path="/periods/:periodId/generate" element={<Generate />} />
               <Route path="/periods/:periodId/export" element={<Export />} />
               <Route path="/templates" element={<Templates />} />
+              <Route path="/activity" element={<Activity />} />
               <Route path="*" element={<Navigate to="/import" replace />} />
             </Route>
           </Route>

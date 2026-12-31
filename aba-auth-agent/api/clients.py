@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from data import store
@@ -66,7 +66,7 @@ class NewClient(BaseModel):
 
 
 @router.post("", status_code=201)
-def create_client(body: NewClient) -> dict:
+def create_client(body: NewClient, request: Request) -> dict:
     name = body.display_name.strip()
     if not name:
         raise HTTPException(422, "Enter a name.")
@@ -86,6 +86,7 @@ def create_client(body: NewClient) -> dict:
     client_id = store.create_client(
         display_name=name, client_identifier=identifier, diagnosis_codes=codes, payor=body.payor
     )
+    request.state.client_id = client_id  # for the activity log
     return _client_json(store.get_client(client_id), [], date.today())
 
 

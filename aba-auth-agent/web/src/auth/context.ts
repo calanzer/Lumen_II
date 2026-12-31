@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 
-import type { User } from '@/lib/types'
+import type { LoginStep, User } from '@/lib/types'
 
 export interface AuthState {
   user: User | null
@@ -10,7 +10,10 @@ export interface AuthState {
   error: string | null
   /** Ask the server again whether there's a session. */
   retry: () => void
-  login: (username: string, password: string) => Promise<void>
+  /** Each of these signs you in, or says what is still needed. */
+  login: (username: string, password: string) => Promise<LoginStep | null>
+  submitCode: (code: string) => Promise<LoginStep | null>
+  choosePassword: (password: string) => Promise<LoginStep | null>
   logout: () => Promise<void>
 }
 

@@ -29,7 +29,7 @@ def app(monkeypatch, tmp_path):
             {
                 "credentials": {
                     "usernames": {
-                        "tester": {"name": "Test BCBA", "password": _hash("pw-123")},
+                        "tester": {"name": "Test BCBA", "role": "admin", "password": _hash("pw-123")},
                         "other": {"name": "Other BCBA", "password": _hash("pw-456")},
                     }
                 },
@@ -43,7 +43,10 @@ def app(monkeypatch, tmp_path):
     import api.auth as auth
     import api.imports as imports
 
-    auth._failures.clear()
+    import api.audit as audit
+
+    for memory in (auth._failures, auth._pending, auth._last_step, audit._last_poll):
+        memory.clear()
     imports.JOBS.clear()
 
     with open(FIXTURES / "realistic_extraction.json") as f:

@@ -1,4 +1,5 @@
-import { Download, FileSearch, FileText, LayoutTemplate, Upload, Users } from 'lucide-react'
+import { Download, FileSearch, FileText, LayoutTemplate, ScrollText, Upload, Users } from 'lucide-react'
+import type { User } from '@/lib/types'
 
 export const NAV = [
   { to: '/import', label: 'Import', icon: Upload },
@@ -8,6 +9,10 @@ export const NAV = [
   { to: '/export', label: 'Export', icon: Download },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
 ] as const
+
+const ADMIN_NAV = [{ to: '/activity', label: 'Activity log', icon: ScrollText }] as const
+
+export const navFor = (role: User['role'] | undefined) => (role === 'admin' ? [...NAV, ...ADMIN_NAV] : NAV)
 
 /** The sidebar links that really mean "this step for the period I'm working on". */
 const PERIOD_STEPS = ['/review', '/generate', '/export']
@@ -19,4 +24,4 @@ export function isNavActive(to: string, pathname: string): boolean {
 }
 
 /** Screens that need the room for side-by-side editing. */
-export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || pathname === '/templates'
+export const isWidePage = (pathname: string) => pathname.startsWith('/periods/') || pathname === '/templates' || pathname === '/activity'

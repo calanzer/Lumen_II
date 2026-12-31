@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { AuthContext } from '@/auth/context'
-import { api, ApiError } from '@/lib/api'
-import type { User } from '@/lib/types'
+import { useIdleSignOut } from '@/auth/useIdleSignOut'
+import { api, ApiError, SESSION_ENDED } from '@/lib/api'
+import type { LoginStep, User } from '@/lib/types'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -28,15 +29,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     check()
   }, [check])
 
-  const login = useCallback(async (username: string, password: string) => {
-    setUser(await api.login(username, password))
+  useEffect(() => {
+    const ended = () => setUser(null)
+    window.addEventListener(SESSION_ENDED, ended)
+    return () => window.removeEventListener(SESSION_ENDED, ended)
   }, [])
+
+  const finish = useCallback(async (reply: Promise<User | LoginStep>) => {
+    const answer = await reply
+    if ('next' in answer) return answer
+    setUser(answer)
+    return null
+  }, [])
+  const login = useCallback((username: string, password: string) => finish(api.login(username, password)), [finish])
+  const submitCode = useCallback((code: string) => finish(api.submitCode(code)), [finish])
+  const choosePassword = useCallback((password: string) => finish(api.choosePassword(password)), [finish])
 
   const logout = useCallback(async () => {
     await api.logout()
     setUser(null)
   }, [])
 
-  const value = useMemo(() => ({ user, loading, error, retry: check, login, logout }), [user, loading, error, check, login, logout])
+  // Clear the screen even if the server can't be told: its own copy of the session runs out too
+  const idleSignOut = useCallback(() => {
+    setUser(null)
+    api.logout().catch(() => {})
+  }, [])
+  useIdleSignOut(user?.idle_minutes, idleSignOut)
+
+  const value = useMemo(
+    () => ({ user, loading, error, retry: check, login, submitCode, choosePassword, logout }),
+    [user, loading, error, check, login, submitCode, choosePassword, logout],
+  )
   return <AuthContext value={value}>{children}</AuthContext>
 }

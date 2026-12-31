@@ -18,8 +18,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 load_dotenv()  # ANTHROPIC_API_KEY
 
-from api import auth, clients, imports, periods, reference, templates  # noqa: E402
-from auth_config import load_auth_config  # noqa: E402
+from api import audit, auth, clients, imports, periods, reference, templates  # noqa: E402
+from auth_config import check_production_config, is_production, load_auth_config  # noqa: E402
 from data.store import init_db  # noqa: E402
 
 WEB_DIST = Path(__file__).parent.parent / "web" / "dist"
@@ -45,8 +45,13 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
+    check_production_config()
     config = load_auth_config()
-    app = FastAPI(title="Lumen ABA API", lifespan=lifespan)
+    # The interactive API docs are for development only
+    docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if is_production() else {}
+    app = FastAPI(title="Lumen ABA API", lifespan=lifespan, **docs)
+
+    app.middleware("http")(audit.log_activity)
 
     # Signed cookie session. SameSite=Lax means other sites can't make the browser send it
     # on a cross-site POST, which is what protects upload and answer requests.
@@ -55,9 +60,19 @@ def create_app() -> FastAPI:
         secret_key=config["cookie"]["key"],
         session_cookie="aba_session",
         same_site="lax",
-        https_only=os.environ.get("ABA_HTTPS_ONLY", "").lower() in ("1", "true", "yes"),
-        max_age=int(config["cookie"].get("expiry_days", 7)) * 86400,
+        https_only=is_production() or os.environ.get("ABA_HTTPS_ONLY", "").lower() in ("1", "true", "yes"),
+        max_age=auth.MAX_SESSION_HOURS * 3600,
     )
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "same-origin"
+        if is_production():
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return response
 
     app.include_router(auth.router)
     protected = [Depends(auth.require_user)]
@@ -65,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(clients.router, dependencies=protected)
     app.include_router(periods.router, dependencies=protected)
     app.include_router(templates.router, dependencies=protected)
+    app.include_router(audit.router)
     app.include_router(imports.router)  # its routes declare require_user themselves
 
     @app.get("/api/health")

@@ -8,8 +8,34 @@ export type Question = 'client' | 'payor' | 'period'
 export interface User {
   username: string
   name: string
+  /** Administrators can also read the activity log. */
+  role: 'admin' | 'clinician'
+  /** Sign out after this long without use. Absent when sign-in is skipped. */
+  idle_minutes?: number
   /** True when sign-in was skipped because the app is running on this machine. */
   local?: boolean
+}
+
+/** What a sign-in still needs before it lets you in. */
+export type LoginStep = { next: 'code' } | { next: 'password' } | { next: 'link_phone'; secret: string; qr: string }
+
+export interface ActivityEntry {
+  id: number
+  at: string
+  username: string | null
+  ip: string | null
+  action: string
+  /** False when it was refused or failed. */
+  ok: boolean
+  client_id: string | null
+  client_name: string | null
+  detail: string | null
+}
+
+export interface ActivityPage {
+  entries: ActivityEntry[]
+  more: boolean
+  usernames: string[]
 }
 
 export interface Payor {

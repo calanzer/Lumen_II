@@ -1,10 +1,12 @@
 import type {
+  ActivityPage,
   Answers,
   Client,
   ClientDetail,
   ClinicalData,
   GenerationStatus,
   ImportJob,
+  LoginStep,
   Narrative,
   NewClient,
   Payor,
@@ -51,8 +53,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // The browser only says "Failed to fetch" when nothing answered at all
     throw new ApiError(0, UNREACHABLE)
   }
-  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
+  if (!response.ok) throw await failure(path, response)
   return (await response.json()) as T
+}
+
+/** Tells the app that the session ended while a screen was open. */
+export const SESSION_ENDED = 'lumen:session-ended'
+
+/** The error for a failed response, announcing it if the reason is that the session is over. */
+async function failure(path: string, response: Response): Promise<ApiError> {
+  // Sign-in requests answer 401 for a wrong password or code, which says nothing about a session
+  if (response.status === 401 && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event(SESSION_ENDED))
+  return new ApiError(response.status, await errorMessage(response))
 }
 
 /** A file the server builds on request (the Word export), with the name it suggests. */
@@ -68,7 +80,7 @@ async function requestFile(path: string, init: RequestInit, fallbackName: string
   } catch {
     throw new ApiError(0, UNREACHABLE)
   }
-  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
+  if (!response.ok) throw await failure(path, response)
   const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
   return { blob: await response.blob(), filename: named?.[1] ?? fallbackName }
 }
@@ -79,8 +91,16 @@ function json(method: string, body: unknown): RequestInit {
 
 export const api = {
   me: () => request<User>('/api/auth/me'),
-  login: (username: string, password: string) => request<User>('/api/auth/login', json('POST', { username, password })),
+  login: (username: string, password: string) => request<User | LoginStep>('/api/auth/login', json('POST', { username, password })),
+  submitCode: (code: string) => request<User | LoginStep>('/api/auth/code', json('POST', { code })),
+  choosePassword: (password: string) => request<User | LoginStep>('/api/auth/password', json('POST', { password })),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  activity: (before?: number, username?: string) => {
+    const query = new URLSearchParams()
+    if (before) query.set('before', String(before))
+    if (username) query.set('username', username)
+    return request<ActivityPage>(`/api/audit?${query}`)
+  },
   payors: () => request<Payor[]>('/api/payors'),
   clients: () => request<Client[]>('/api/clients'),
   createClient: (client: NewClient) => request<Client>('/api/clients', json('POST', client)),
