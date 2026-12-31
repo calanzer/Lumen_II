@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copy the database and the accounts file to the encrypted backup bucket.
-# Needs BACKUP_BUCKET (from /etc/lumen/backup.env). Fails loudly rather than upload a bad copy.
+# Needs BACKUP_BUCKET (from /etc/lumen/aws.env). Fails loudly rather than upload a bad copy.
 set -euo pipefail
 umask 077
 

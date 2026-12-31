@@ -10,6 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from api import errors
 from api.imports import ALLOWED_SUFFIXES, MAX_UPLOAD_BYTES
 from data import store
 from pipeline.exporter import list_available_payors
@@ -73,6 +74,7 @@ async def analyze_report(file: UploadFile) -> dict:
     try:
         result = hooks.analyze(content, name)
     except Exception as exc:
+        errors.record(exc, "analyze template")
         raise HTTPException(422, f"Could not analyze that report: {exc}")
     return {
         "source_filename": name,

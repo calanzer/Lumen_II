@@ -3,7 +3,26 @@ Description: >-
   Lumen ABA: one encrypted Ubuntu server with a fixed address, reachable from the internet only on
   ports 80 and 443, plus a private, encrypted, versioned bucket for nightly backups.
 
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: {default: Fill these in}
+        Parameters: [AnthropicApiKey, OperatorPassword]
+      - Label: {default: Leave these as they are}
+        Parameters: [InstanceType, DiskGiB]
+
 Parameters:
+  AnthropicApiKey:
+    Type: String
+    NoEcho: true
+    AllowedPattern: ^sk-ant-[A-Za-z0-9_-]+$
+    ConstraintDescription: It starts with sk-ant-
+    Description: From the HIPAA-ready Anthropic organization. Goes into Secrets Manager; only the server can read it.
+  OperatorPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: A new password for the limited lumen-operator sign-in that Claude works through. Save it in your password manager.
   InstanceType:
     Type: String
     Default: t4g.small
@@ -14,12 +33,23 @@ Parameters:
     Default: 30
     MinValue: 20
     MaxValue: 500
-  UbuntuImage:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
-    Description: Leave as is (the current Ubuntu 24.04 image).
+
+# Ubuntu 24.04 arm64, Canonical's 20261218 release. Fixed on purpose: a different image means a
+# different server, so never change this for a stack that exists. Updates install themselves.
+Mappings:
+  Ubuntu:
+    us-east-1: {Image: ami-050145456d4dd0a15}
+    us-east-2: {Image: ami-068ce966b6b27ec3a}
+    us-west-1: {Image: ami-051bb7b0025f7d589}
+    us-west-2: {Image: ami-01b116f65cddaed67}
 
 Resources:
+  ApiKeySecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: The Anthropic API key Lumen uses
+      SecretString: !Ref AnthropicApiKey
+
   BackupBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -92,6 +122,17 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt BackupBucket.Arn
+        - PolicyName: secrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref ApiKeySecret
+              # Where a new user's temporary password is left for the owner to pick up
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/lumen/temporary-password
 
   ServerProfile:
     Type: AWS::IAM::InstanceProfile
@@ -119,7 +160,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      ImageId: !Ref UbuntuImage
+      ImageId: !FindInMap [Ubuntu, !Ref AWS::Region, Image]
       InstanceType: !Ref InstanceType
       IamInstanceProfile: !Ref ServerProfile
       SecurityGroupIds: [!GetAtt WebOnly.GroupId]
@@ -138,7 +179,8 @@ Resources:
         Fn::Base64: !Sub |
           #!/bin/bash
           install -d -m 700 /etc/lumen
-          printf 'BACKUP_BUCKET=%s\nAWS_DEFAULT_REGION=%s\n' '${BackupBucket}' '${AWS::Region}' > /etc/lumen/backup.env
+          printf 'BACKUP_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nAPI_KEY_SECRET=%s\n' \
+              '${BackupBucket}' '${AWS::Region}' '${ApiKeySecret}' > /etc/lumen/aws.env
       Tags:
         - {Key: Name, Value: lumen}
 
@@ -147,12 +189,214 @@ Resources:
     Properties:
       InstanceId: !Ref Server
 
+  # The only things that can be run on the server from outside. None of them prints client data,
+  # raw server logs, passwords or the API key.
+  InstallCommand:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: lumen-install
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Install Lumen, or finish an install that stopped.
+        parameters:
+          Domain: {type: String, allowedPattern: "^[a-z0-9]([a-z0-9.-]{1,250})[a-z0-9]$"}
+          Email: {type: String, allowedPattern: "^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$"}
+        mainSteps:
+          - name: install
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: "1800"
+              runCommand:
+                - set -eu
+                - export HOME=/root PATH="$PATH:/snap/bin"
+                - cloud-init status --wait >/dev/null || true
+                - |
+                  if [ ! -d /opt/lumen/.git ]; then
+                    mkdir -p -m 700 /root/.ssh
+                    [ -f /root/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -C lumen-server -f /root/.ssh/id_ed25519
+                    echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /root/.ssh/known_hosts
+                    if ! git clone -q git@github.com:calanzer/Lumen_II.git /opt/lumen; then
+                      echo "Add this as a read-only deploy key on the GitHub repository, then run this again:"
+                      cat /root/.ssh/id_ed25519.pub
+                      exit 1
+                    fi
+                  fi
+                - git -C /opt/lumen pull -q --ff-only
+                # AWS shows only the start of long output, and the error is at the end
+                - |
+                  if /opt/lumen/aba-auth-agent/deploy/install.sh "{{ Domain }}" "{{ Email }}" > /var/log/lumen-install.log 2>&1
+                  then tail -n 5 /var/log/lumen-install.log
+                  else tail -c 7000 /var/log/lumen-install.log; exit 1
+                  fi
+
+  UpdateCommand:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: lumen-update
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Back up, then install the latest version from the main branch.
+        mainSteps:
+          - name: update
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: "1800"
+              runCommand:
+                - export HOME=/root PATH="$PATH:/snap/bin"
+                - |
+                  if /opt/lumen/aba-auth-agent/deploy/update.sh > /var/log/lumen-update.log 2>&1
+                  then tail -n 5 /var/log/lumen-update.log
+                  else tail -c 7000 /var/log/lumen-update.log; exit 1
+                  fi
+
+  StatusCommand:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: lumen-status
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Whether Lumen, its backups and its certificate are healthy.
+        parameters:
+          BackUpNow: {type: String, default: "no", allowedValues: ["yes", "no"]}
+        mainSteps:
+          - name: status
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: "600"
+              runCommand:
+                - export HOME=/root PATH="$PATH:/snap/bin"
+                - /opt/lumen/aba-auth-agent/deploy/status.sh "{{ BackUpNow }}"
+
+  ErrorsCommand:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: lumen-errors
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Recent errors, as kinds of error and places in the code. Never the messages, which can quote reports.
+        parameters:
+          Hours: {type: String, default: "24", allowedPattern: "^[1-9][0-9]{0,2}$"}
+        mainSteps:
+          - name: errors
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: "120"
+              runCommand:
+                - export HOME=/root PATH="$PATH:/snap/bin"
+                - /opt/lumen/aba-auth-agent/deploy/errors.sh "{{ Hours }}"
+
+  UsersCommand:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: lumen-users
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Manage who can sign in. Temporary passwords go to Parameter Store, never to the output.
+        parameters:
+          Action:
+            type: String
+            allowedValues: [list-users, add-user, reset-password, reset-phone, set-role, remove-user]
+          Username: {type: String, default: "-", allowedPattern: "^(-|[A-Za-z0-9._@][A-Za-z0-9._@-]{1,63})$"}
+          Name: {type: String, default: "-", allowedPattern: "^[A-Za-z0-9 .-]{1,80}$"}
+          Role: {type: String, default: clinician, allowedValues: [clinician, admin]}
+        mainSteps:
+          - name: users
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: "60"
+              runCommand:
+                - export HOME=/root PATH="$PATH:/snap/bin"
+                - /opt/lumen/aba-auth-agent/deploy/users.sh "{{ Action }}" "{{ Username }}" "{{ Name }}" "{{ Role }}"
+
+  # Claude's sign-in. It can look at this stack, run the five commands above on this server, restart
+  # it, and prepare a change to this stack. It can't carry a change out, open a terminal on the
+  # server, or read its raw logs, the backups, the API key or temporary passwords.
+  Operator:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: lumen-operator
+      LoginProfile:
+        Password: !Ref OperatorPassword
+        PasswordResetRequired: false
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/SignInLocalDevelopmentAccess
+      Policies:
+        - PolicyName: operate-lumen
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: RunLumenCommands
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${InstallCommand}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${UpdateCommand}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${StatusCommand}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${ErrorsCommand}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${UsersCommand}
+              - Sid: RestartServer
+                Effect: Allow
+                Action: ec2:RebootInstances
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}
+              - Sid: PrepareButNotCarryOutChanges
+                Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ListChangeSets
+                Resource: !Ref AWS::StackId
+              - Sid: Look
+                Effect: Allow
+                Action:
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ValidateTemplate
+                  - cloudwatch:GetMetricData
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceStatus
+                  - ssm:DescribeInstanceInformation
+                  - ssm:GetCommandInvocation
+                  - ssm:ListCommandInvocations
+                  - ssm:ListCommands
+                Resource: "*"
+
 Outputs:
+  Account:
+    Description: Asked for when signing in as lumen-operator.
+    Value: !Ref AWS::AccountId
+  ServerId:
+    Value: !Ref Server
+  ApiKey:
+    Description: To replace the Anthropic API key, edit this secret's value, then send lumen-update.
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/secretsmanager/listsecrets?region=${AWS::Region}
+  TemporaryPassword:
+    Description: Where a new user's temporary password appears. Sign in as yourself, not lumen-operator.
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/systems-manager/parameters/lumen/temporary-password/description?region=${AWS::Region}
   ServerAddress:
     Description: Point your domain's A record at this address.
     Value: !Ref Address
   Connect:
-    Description: Opens a terminal on the server in your browser.
+    Description: A terminal on the server in your browser, for you only.
     Value: !Sub https://${AWS::Region}.console.aws.amazon.com/systems-manager/session-manager/${Server}?region=${AWS::Region}
   Backups:
     Value: !Ref BackupBucket

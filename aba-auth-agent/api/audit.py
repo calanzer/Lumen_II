@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.concurrency import run_in_threadpool
 
+from api import errors
 from api.auth import require_admin
 from data import store
 
@@ -91,7 +92,9 @@ async def log_activity(request: Request, call_next):
     request.state.username = None  # made here so the route's dependencies share this state
     try:
         response = await call_next(request)
-    except Exception:
+    except Exception as exc:
+        route = getattr(request.scope.get("route"), "path", "unknown route")
+        errors.record(exc, f"{request.method} {route}")
         await run_in_threadpool(_record, request, 500)
         raise
     await run_in_threadpool(_record, request, response.status_code)

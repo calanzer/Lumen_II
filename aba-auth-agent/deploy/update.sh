@@ -9,6 +9,7 @@ main() {
     before=$(git rev-parse --short HEAD)
     git pull --ff-only
     deploy/build.sh
+    deploy/api-key.sh
     install -m 644 deploy/lumen.service deploy/lumen-backup.service deploy/lumen-backup.timer /etc/systemd/system/
     systemctl daemon-reload
     systemctl restart lumen

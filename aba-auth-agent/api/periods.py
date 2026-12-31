@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, ValidationError
 
-from api import imports
+from api import errors, imports
 from data import store
 from pipeline import intake
 from pipeline.exporter import export_to_docx, list_available_payors
@@ -234,12 +234,14 @@ def _generate(job: GenerationJob, data: ExtractedClinicalData, payor_key: str) -
         store.save_narrative(job.period_id, narrative)
         job.narrative_ready = True
     except Exception as exc:  # shown to the BCBA; the previous draft (if any) is untouched
+        errors.record(exc, "generate: draft")
         job.stage, job.error = "error", str(exc)
         return
     job.stage = "checking"
     try:
         job.discrepancies = imports.hooks.check(narrative, data)
     except Exception as exc:
+        errors.record(exc, "generate: check")
         job.check_error = str(exc)
     job.stage = "done"
 
@@ -310,6 +312,7 @@ def export_period(period_id: str, body: ExportRequest) -> Response:
     try:
         content = export_to_docx(data, narrative, payor_key=payor_key)
     except Exception as exc:
+        errors.record(exc, "export")
         raise HTTPException(500, f"The Word document couldn't be built: {exc}")
     store.save_export(period_id)
     return Response(
