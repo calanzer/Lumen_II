@@ -400,7 +400,7 @@ class TestLocalSignInSkip:
     def test_enabled_on_localhost_it_lets_you_straight_in(self, local):
         c = local()
         me = c.get("/api/auth/me")
-        assert me.status_code == 200 and me.json() == {"username": "local", "name": "Local tester", "local": True}
+        assert me.status_code == 200 and me.json() == {"username": "local", "name": "Local tester", "role": "admin", "local": True}
         assert c.get("/api/clients").status_code == 200
         assert c.post("/api/clients", json={"display_name": "A", "payor": "aetna"}).status_code == 201
 

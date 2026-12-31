@@ -95,6 +95,10 @@ def _finish(job: Job) -> None:
     try:
         job.stage = "setting_up"
         imported = intake.apply_import(job.plan, job.data, job.filename, job.validation, job.answers)
+        # The upload itself is logged before anyone knows whose report it is
+        store.record_activity(
+            "Imported a report", job.owner, client_id=imported.client_id, period_id=imported.period_id
+        )
 
         narrative, draft_error = None, None
         job.stage = "drafting"

@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Lumen to S3
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/lumen/backup.env
+ExecStart=/opt/lumen/aba-auth-agent/deploy/backup.sh

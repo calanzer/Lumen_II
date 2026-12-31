@@ -1,7 +1,7 @@
 .env
 __pycache__/
 *.pyc
-config/auth_config.yaml
+config/
 uploads/
 outputs/
 .venv/

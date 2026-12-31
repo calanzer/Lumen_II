@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { api, ApiError, errorMessage, UNREACHABLE } from '@/lib/api'
+import { api, ApiError, errorMessage, SESSION_ENDED, UNREACHABLE } from '@/lib/api'
 
 const respond = (body: unknown, status = 200) =>
   Promise.resolve(new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
@@ -37,6 +37,17 @@ describe('api', () => {
     vi.stubGlobal('fetch', vi.fn(() => respond({ detail: 'Not signed in.' }, 401)))
     await expect(api.me()).rejects.toMatchObject({ name: 'ApiError', status: 401, message: 'Not signed in.' })
     await expect(api.me()).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('announces a session that ended, but not a wrong password', async () => {
+    const ended = vi.fn()
+    window.addEventListener(SESSION_ENDED, ended)
+    vi.stubGlobal('fetch', vi.fn(() => respond({ detail: 'no' }, 401)))
+    await api.login('u', 'wrong').catch(() => {})
+    expect(ended).not.toHaveBeenCalled()
+    await api.clients().catch(() => {})
+    expect(ended).toHaveBeenCalledTimes(1)
+    window.removeEventListener(SESSION_ENDED, ended)
   })
 
   it('sends the session cookie and JSON for login', async () => {

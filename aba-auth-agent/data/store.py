@@ -4,10 +4,13 @@ Stores clients, auth periods, extracted clinical data, and generated narratives.
 All JSON-serialized Pydantic models are stored as TEXT columns.
 """
 
+import hashlib
 import json
 import os
+import secrets
 import sqlite3
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -103,6 +106,56 @@ def init_db():
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+
+            -- Settings saved as JSON. scope is 'practice' (shared) or 'user:<username>'.
+            CREATE TABLE IF NOT EXISTS app_settings (
+                scope TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            -- Billing codes. A removed code is kept (is_active = 0) so records that use it
+            -- can still show its label. An empty table means the defaults are in use.
+            CREATE TABLE IF NOT EXISTS service_types (
+                code TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                minutes_per_unit INTEGER NOT NULL,
+                delivered_by TEXT NOT NULL,
+                counts_as_direct INTEGER NOT NULL,
+                counts_as_supervision INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            -- Signed-in browsers. Kept here rather than only in the cookie so that signing out,
+            -- removing a user or resetting a password really ends the session.
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                username TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                last_seen REAL NOT NULL
+            );
+
+            -- Who did what, and when. Ids only, never names or clinical content. The triggers
+            -- make it append-only for the app.
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                at TEXT NOT NULL,
+                username TEXT,
+                ip TEXT,
+                action TEXT NOT NULL,
+                status INTEGER,
+                client_id TEXT,
+                period_id TEXT,
+                detail TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_audit_username ON audit_log(username, id);
+            CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
+                BEGIN SELECT RAISE(ABORT, 'the activity log cannot be changed'); END;
+            CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
+                BEGIN SELECT RAISE(ABORT, 'the activity log cannot be changed'); END;
 
             CREATE INDEX IF NOT EXISTS idx_payor_templates_payor
                 ON payor_templates(payor, is_active);
@@ -474,3 +527,137 @@ def clear_active_template(payor: str):
     """Go back to the built-in default for a payor (keeps saved templates)."""
     with get_db() as conn:
         conn.execute("UPDATE payor_templates SET is_active = 0 WHERE payor = ?", (payor,))
+
+
+# ── Settings and service types ───────────────────────────────────────
+
+def get_settings(scope: str) -> dict:
+    """What has been saved for a scope ('practice' or 'user:<username>'); {} if nothing has."""
+    with get_db() as conn:
+        row = conn.execute("SELECT value FROM app_settings WHERE scope = ?", (scope,)).fetchone()
+    return json.loads(row["value"]) if row else {}
+
+
+def save_settings(scope: str, value: dict):
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO app_settings (scope, value, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(scope) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at""",
+            (scope, json.dumps(value), _now()),
+        )
+
+
+def list_service_types() -> list[dict]:
+    """The service types in use, in the order they were saved. Empty until some are saved."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT code, label, minutes_per_unit, delivered_by, counts_as_direct, counts_as_supervision
+               FROM service_types WHERE is_active = 1 ORDER BY position"""
+        ).fetchall()
+    return [
+        {
+            **dict(row),
+            "counts_as_direct": bool(row["counts_as_direct"]),
+            "counts_as_supervision": bool(row["counts_as_supervision"]),
+        }
+        for row in rows
+    ]
+
+
+def replace_service_types(service_types: list[dict]):
+    """Make this list the service types in use. Codes left out are deactivated, not deleted."""
+    now = _now()
+    with get_db() as conn:
+        conn.execute("UPDATE service_types SET is_active = 0, updated_at = ? WHERE is_active = 1", (now,))
+        conn.executemany(
+            """INSERT INTO service_types
+               (code, label, minutes_per_unit, delivered_by, counts_as_direct, counts_as_supervision,
+                position, is_active, created_at, updated_at)
+               VALUES (:code, :label, :minutes_per_unit, :delivered_by, :counts_as_direct,
+                       :counts_as_supervision, :position, 1, :now, :now)
+               ON CONFLICT(code) DO UPDATE SET
+                   label = excluded.label, minutes_per_unit = excluded.minutes_per_unit,
+                   delivered_by = excluded.delivered_by, counts_as_direct = excluded.counts_as_direct,
+                   counts_as_supervision = excluded.counts_as_supervision,
+                   position = excluded.position, is_active = 1, updated_at = excluded.updated_at""",
+            [{**row, "position": i, "now": now} for i, row in enumerate(service_types)],
+        )
+
+
+# ── Sessions ─────────────────────────────────────────────────────────
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_session(username: str) -> str:
+    """Start a session and return its token. Only a hash of the token is stored."""
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with get_db() as conn:
+        conn.execute("INSERT INTO sessions VALUES (?, ?, ?, ?)", (_token_hash(token), username, now, now))
+    return token
+
+
+def touch_session(token: str, idle_seconds: float, max_seconds: float) -> Optional[str]:
+    """The session's username, marking it as just used, or None if it has ended or run out."""
+    now = time.time()
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM sessions WHERE last_seen < ? OR created_at < ?", (now - idle_seconds, now - max_seconds)
+        )
+        row = conn.execute("SELECT username FROM sessions WHERE token_hash = ?", (_token_hash(token),)).fetchone()
+        if row is None:
+            return None
+        conn.execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (now, _token_hash(token)))
+    return row["username"]
+
+
+def end_session(token: str) -> None:
+    with get_db() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
+
+
+def end_user_sessions(username: str) -> None:
+    with get_db() as conn:
+        conn.execute("DELETE FROM sessions WHERE username = ?", (username,))
+
+
+# ── Activity log ─────────────────────────────────────────────────────
+
+def record_activity(
+    action: str,
+    username: Optional[str] = None,
+    ip: Optional[str] = None,
+    status: Optional[int] = None,
+    client_id: Optional[str] = None,
+    period_id: Optional[str] = None,
+    detail: Optional[str] = None,
+) -> None:
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO audit_log (at, username, ip, action, status, client_id, period_id, detail)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (_now(), username, ip, action, status, client_id, period_id, detail),
+        )
+
+
+def list_activity(limit: int, before_id: Optional[int] = None, username: Optional[str] = None) -> list[dict]:
+    """Newest first. The client is looked up now, so the log itself holds only ids."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT a.*, c.id AS known_client_id, c.display_name AS client_name
+               FROM audit_log a
+               LEFT JOIN auth_periods p ON p.id = a.period_id
+               LEFT JOIN clients c ON c.id = COALESCE(a.client_id, p.client_id)
+               WHERE (? IS NULL OR a.id < ?) AND (? IS NULL OR a.username = ?)
+               ORDER BY a.id DESC LIMIT ?""",
+            (before_id, before_id, username, username, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def activity_usernames() -> list[str]:
+    with get_db() as conn:
+        rows = conn.execute("SELECT DISTINCT username FROM audit_log WHERE username IS NOT NULL ORDER BY username")
+        return [row["username"] for row in rows]
