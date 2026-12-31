@@ -22,14 +22,14 @@ export function PeriodHeader({ period, current }: { period: PeriodDetail; curren
     export: period.narrative !== null,
   }
   return (
-    <header className="mb-6 grid gap-4 border-b pb-4">
+    <header className="mb-6 grid gap-4">
       <div>
         <Link to="/clients" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-3.5" /> Clients
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-3xl font-bold tracking-tight">{period.client.display_name}</h1>
-          <Badge variant="secondary">{STATUS_LABEL[period.status]}</Badge>
+          <Badge variant="outline" className="bg-card">{STATUS_LABEL[period.status]}</Badge>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           {period.client.client_identifier ?? 'No client ID'} · {period.client.payor_name} · {formatDate(period.period_start)} to{' '}
@@ -41,14 +41,19 @@ export function PeriodHeader({ period, current }: { period: PeriodDetail; curren
           {STEPS.map(({ step, label }, index) => {
             const isCurrent = step === current
             const classes = cn(
-              'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm',
-              isCurrent && 'border-primary bg-accent font-medium text-accent-foreground',
-              !isCurrent && available[step] && 'hover:bg-muted',
+              'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors',
+              isCurrent ? 'bg-primary font-medium text-primary-foreground shadow-xs' : 'bg-card shadow-xs ring-1 ring-foreground/10',
+              !isCurrent && available[step] && 'hover:bg-accent hover:text-accent-foreground',
               !available[step] && 'text-muted-foreground opacity-60',
             )
             const content = (
               <>
-                <span className="flex size-5 items-center justify-center rounded-full bg-muted text-xs">
+                <span
+                  className={cn(
+                    'flex size-5 items-center justify-center rounded-full text-xs',
+                    isCurrent ? 'bg-primary-foreground/20' : 'bg-muted',
+                  )}
+                >
                   {index < STEPS.findIndex((s) => s.step === current) ? <Check className="size-3" /> : index + 1}
                 </span>
                 {label}

@@ -31,7 +31,7 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-muted/40 p-4">
+    <div className="flex min-h-svh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <img src="/favicon.svg" alt="" className="mb-2 size-9" />

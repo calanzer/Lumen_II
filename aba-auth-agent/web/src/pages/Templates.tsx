@@ -133,21 +133,23 @@ export function Templates() {
       <PageHeader title="Templates" description="Teach the app how each payor's reauthorization report should be laid out." />
 
       <div className="grid gap-6">
-        <div className="grid max-w-sm gap-2">
-          <Label htmlFor="payor">Payor</Label>
-          <Select value={payor ?? undefined} onValueChange={setPayor}>
-            <SelectTrigger id="payor" className="w-full">
-              <SelectValue placeholder="Choose a payor" />
-            </SelectTrigger>
-            <SelectContent>
-              {payors.map((p) => (
-                <SelectItem key={p.key} value={p.key}>
-                  {p.display_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Card>
+          <CardContent className="grid max-w-sm gap-2">
+            <Label htmlFor="payor">Payor</Label>
+            <Select value={payor ?? undefined} onValueChange={setPayor}>
+              <SelectTrigger id="payor" className="w-full">
+                <SelectValue placeholder="Choose a payor" />
+              </SelectTrigger>
+              <SelectContent>
+                {payors.map((p) => (
+                  <SelectItem key={p.key} value={p.key}>
+                    {p.display_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
 
         {error && (
           <Alert variant="destructive">
@@ -162,7 +164,7 @@ export function Templates() {
 
         <Card aria-label="Current template">
           {!info ? (
-            <CardContent className="pt-6">
+            <CardContent>
               <Skeleton className="h-24 w-full" aria-label="Loading template" />
             </CardContent>
           ) : info.active ? (
