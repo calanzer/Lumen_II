@@ -33,7 +33,7 @@ function setup() {
   return userEvent.setup()
 }
 
-const rowNames = () => screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('button')[0].textContent ?? '')
+const rowNames = () => screen.getAllByRole('listitem').map((card) => within(card).getAllByRole('button')[0].textContent ?? '')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -55,14 +55,14 @@ describe('Clients page', () => {
     expect(rowNames().map((n) => n.slice(0, 6))).toEqual(['Max X.', 'Ula U.', 'Abe A.'])
   })
 
-  it('re-sorts when a column is clicked, and flips on a second click', async () => {
+  it('re-sorts when a sort pill is pressed, and flips on a second click', async () => {
     const user = setup()
     await screen.findByText('3 active clients')
-    const nameSort = within(screen.getByRole('columnheader', { name: /Client/ })).getByRole('button')
+    const nameSort = () => within(screen.getByRole('group', { name: 'Sort clients' })).getByRole('button', { name: /^Name/ })
 
-    await user.click(nameSort)
+    await user.click(nameSort())
     expect(rowNames().map((n) => n.slice(0, 6))).toEqual(['Abe A.', 'Max X.', 'Ula U.'])
-    await user.click(nameSort)
+    await user.click(nameSort())
     expect(rowNames().map((n) => n.slice(0, 6))).toEqual(['Ula U.', 'Max X.', 'Abe A.'])
   })
 
@@ -83,7 +83,7 @@ describe('Clients page', () => {
     await screen.findByText('3 active clients')
     await user.type(screen.getByLabelText('Search clients'), 'zzz')
     expect(screen.getByText(/No clients match “zzz”/)).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Active clients' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Search clients')).toBeInTheDocument()
   })
 
@@ -153,7 +153,7 @@ describe('Clients page', () => {
     mocked.clientDetail.mockResolvedValue(clientDetail({ ...urgent, periods: [periodCard({ period_start: '2026-01-01', period_end: '2026-06-30' })] }))
     const user = setup()
     await screen.findByText('3 active clients')
-    await user.dblClick(screen.getByRole('row', { name: /Ula U\./ }))
+    await user.dblClick(screen.getByRole('listitem', { name: 'Ula U.' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Ula U.' })).toBeInTheDocument()
     expect(await within(dialog).findByText(/Jan 1, 2026 to Jun 30, 2026/)).toBeInTheDocument()
@@ -164,13 +164,13 @@ describe('Clients page', () => {
     mocked.clientDetail.mockResolvedValue(clientDetail({ ...urgent }))
     const user = setup()
     await screen.findByText('3 active clients')
-    await user.dblClick(screen.getByRole('row', { name: /Ula U\./ }))
+    await user.dblClick(screen.getByRole('listitem', { name: 'Ula U.' }))
     await user.click(await screen.findByRole('button', { name: 'Archive client' }))
     expect(await screen.findByRole('heading', { name: 'Archive Ula U.?' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Ula U.' })).not.toBeInTheDocument()
   })
 
-  it('takes the BCBA to Import from a row\'s menu', async () => {
+  it('takes the BCBA to Import from a card\'s menu', async () => {
     const user = setup()
     await screen.findByText('3 active clients')
     await user.click(screen.getByRole('button', { name: 'Actions for Abe A.' }))

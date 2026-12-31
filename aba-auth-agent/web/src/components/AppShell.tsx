@@ -64,8 +64,8 @@ export function AppShell() {
   return (
     <div className="min-h-svh md:grid md:grid-cols-[15rem_1fr]">
       {/* Wide screens: fixed sidebar */}
-      <aside className="hidden border-r bg-sidebar p-3 md:flex md:flex-col md:gap-4">
-        <div className="px-2 pt-1">
+      <aside className="hidden border-r bg-sidebar p-4 md:sticky md:top-0 md:flex md:h-svh md:flex-col md:gap-4">
+        <div className="px-3 pt-1 pb-2">
           <Brand />
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
@@ -75,8 +75,8 @@ export function AppShell() {
               to={to}
               aria-current={isNavActive(to, pathname) ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent',
-                isNavActive(to, pathname) && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+                'flex items-center gap-2.5 rounded-full px-4 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                isNavActive(to, pathname) && 'bg-sidebar-primary font-medium text-sidebar-primary-foreground shadow-sm hover:bg-sidebar-primary hover:text-sidebar-primary-foreground',
               )}
             >
               <Icon className="size-4" />
