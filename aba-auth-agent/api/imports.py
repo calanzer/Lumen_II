@@ -20,6 +20,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from api import errors
 from api.auth import require_user
 from data import store
 from pipeline import intake
@@ -88,6 +89,7 @@ def _read_and_plan(job: Job) -> None:
             return
         _finish(job)
     except Exception as exc:  # shown to the BCBA, so keep the message
+        errors.record(exc, "import: read")
         job.stage, job.error = "error", str(exc)
 
 
@@ -106,6 +108,7 @@ def _finish(job: Job) -> None:
             narrative = hooks.draft(imported.data, imported.payor_key)
             store.save_narrative(imported.period_id, narrative)
         except Exception as exc:
+            errors.record(exc, "import: draft")
             draft_error = str(exc)
 
         discrepancies, check_error = None, None
@@ -114,11 +117,13 @@ def _finish(job: Job) -> None:
             try:
                 discrepancies = hooks.check(narrative, imported.data)
             except Exception as exc:
+                errors.record(exc, "import: check")
                 check_error = str(exc)
 
         job.result = _summary(job, imported, narrative, draft_error, discrepancies, check_error)
         job.stage = "done"
     except Exception as exc:
+        errors.record(exc, "import: save")
         job.stage, job.error = "error", str(exc)
 
 

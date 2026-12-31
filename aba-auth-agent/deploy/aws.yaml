@@ -190,7 +190,7 @@ Resources:
       InstanceId: !Ref Server
 
   # The only things that can be run on the server from outside. None of them prints client data,
-  # server logs, passwords or the API key.
+  # raw server logs, passwords or the API key.
   InstallCommand:
     Type: AWS::SSM::Document
     Properties:
@@ -225,7 +225,12 @@ Resources:
                     fi
                   fi
                 - git -C /opt/lumen pull -q --ff-only
-                - /opt/lumen/aba-auth-agent/deploy/install.sh "{{ Domain }}" "{{ Email }}"
+                # AWS shows only the start of long output, and the error is at the end
+                - |
+                  if /opt/lumen/aba-auth-agent/deploy/install.sh "{{ Domain }}" "{{ Email }}" > /var/log/lumen-install.log 2>&1
+                  then tail -n 5 /var/log/lumen-install.log
+                  else tail -c 7000 /var/log/lumen-install.log; exit 1
+                  fi
 
   UpdateCommand:
     Type: AWS::SSM::Document
@@ -244,7 +249,11 @@ Resources:
               timeoutSeconds: "1800"
               runCommand:
                 - export HOME=/root PATH="$PATH:/snap/bin"
-                - /opt/lumen/aba-auth-agent/deploy/update.sh
+                - |
+                  if /opt/lumen/aba-auth-agent/deploy/update.sh > /var/log/lumen-update.log 2>&1
+                  then tail -n 5 /var/log/lumen-update.log
+                  else tail -c 7000 /var/log/lumen-update.log; exit 1
+                  fi
 
   StatusCommand:
     Type: AWS::SSM::Document
@@ -266,6 +275,27 @@ Resources:
               runCommand:
                 - export HOME=/root PATH="$PATH:/snap/bin"
                 - /opt/lumen/aba-auth-agent/deploy/status.sh "{{ BackUpNow }}"
+
+  ErrorsCommand:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: lumen-errors
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Recent errors, as kinds of error and places in the code. Never the messages, which can quote reports.
+        parameters:
+          Hours: {type: String, default: "24", allowedPattern: "^[1-9][0-9]{0,2}$"}
+        mainSteps:
+          - name: errors
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: "120"
+              runCommand:
+                - export HOME=/root PATH="$PATH:/snap/bin"
+                - /opt/lumen/aba-auth-agent/deploy/errors.sh "{{ Hours }}"
 
   UsersCommand:
     Type: AWS::SSM::Document
@@ -293,9 +323,9 @@ Resources:
                 - export HOME=/root PATH="$PATH:/snap/bin"
                 - /opt/lumen/aba-auth-agent/deploy/users.sh "{{ Action }}" "{{ Username }}" "{{ Name }}" "{{ Role }}"
 
-  # Claude's sign-in. It can look at this stack, run the four commands above on this server, restart
+  # Claude's sign-in. It can look at this stack, run the five commands above on this server, restart
   # it, and prepare a change to this stack. It can't carry a change out, open a terminal on the
-  # server, or read the backups, the API key or temporary passwords.
+  # server, or read its raw logs, the backups, the API key or temporary passwords.
   Operator:
     Type: AWS::IAM::User
     Properties:
@@ -318,6 +348,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${InstallCommand}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${UpdateCommand}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${StatusCommand}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${ErrorsCommand}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${UsersCommand}
               - Sid: RestartServer
                 Effect: Allow

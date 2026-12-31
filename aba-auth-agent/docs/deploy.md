@@ -31,14 +31,23 @@ The template makes an encrypted server with only ports 80 and 443 open, a privat
 
 | Can | Can't |
 |---|---|
-| See the state of the server and this stack | Open a terminal on the server, or read its logs |
-| Run four fixed commands: `lumen-install`, `lumen-update`, `lumen-status`, `lumen-users` | Run anything else on the server |
+| See the state of the server and this stack, including why a deployment failed | Open a terminal on the server |
+| Run five fixed commands: `lumen-install`, `lumen-update`, `lumen-status`, `lumen-errors`, `lumen-users` | Run anything else on the server |
+| Read errors with the client data left out (below) | Read the raw logs |
 | Restart the server | Read client data, backups, the API key or temporary passwords |
 | Prepare a change to this stack | Carry it out. The owner reviews it and chooses **Execute change set** |
 
 The commands run what is on the repository's `main` branch, so merging a pull request is the owner's approval of code that will run on the server. Anyone who can change `main` can change what runs, so protect that GitHub account with two-step sign-in too.
 
-These limits matter because Claude Code isn't covered by Anthropic's agreement: client data must never appear in its output. Don't widen them, and don't paste server logs into a chat.
+These limits matter because Claude Code isn't covered by Anthropic's agreement: client data must never appear in its output. Don't widen them, and don't paste raw server logs into a chat.
+
+### What Claude sees when something fails
+
+- **Deployments:** the stack's events, and the end of the output of `lumen-install` and `lumen-update`, as they are. Neither handles client data. If the very first stack creation fails, `lumen-operator` doesn't exist yet, so the owner copies the reason from the **Events** tab.
+- **Running errors** (`lumen-errors`): when it happened, the kind of error, the files and line numbers it passed through, and which step was running, such as `import: read`. For Claude API errors, also the status, error type and request ID. For a few other kinds, a detail that can't hold client data, such as `database is locked`.
+- **Never:** the error's message, since it can quote a report, or names, record ids, file names, addresses, or anything typed or uploaded.
+
+Lines are kept only if they match a known safe form; everything else is dropped. `api/errors.py` and `deploy/safe_errors.py` do this on the server, before anything leaves it. Now and then an error will need its message to be understood. Then the owner reads it (see below) and describes it without client details.
 
 ## 3. Install Lumen (Claude does this)
 
@@ -77,12 +86,13 @@ Then add the first person with `lumen-users` (`Action=add-user,Username=…,Name
 |---|---|
 | Check health | `lumen-status` |
 | Back up now, then check health | `lumen-status` with `BackUpNow=yes` |
+| See recent errors, without client data | `lumen-errors`, with `Hours` (24 unless given) |
 | Install the latest version (backs up first) | `lumen-update` |
 | Add, remove or reset people | `lumen-users` with `Action`, `Username`, `Name`, `Role` |
 | Change the server itself | Edit `deploy/aws.yaml` in a pull request, then `aws cloudformation create-change-set`; the owner executes it |
 | Replace the API key | The owner edits the secret in Secrets Manager (`ApiKey` in Outputs), then `lumen-update` |
 
-The owner can also open a terminal with the `Connect` link in Outputs. `journalctl -u lumen -n 50` shows errors, which can quote client data, so read them there and don't paste them elsewhere.
+The owner can also open a terminal with the `Connect` link in Outputs. `journalctl -u lumen -n 50` shows the full errors, which can quote client data, so read them there and don't paste them elsewhere.
 
 Updates are sent on purpose rather than deployed on every push, because an update stops any import that is running.
 
